@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jagadanandakaraka Engine</title>
+<meta name="claude:search" content="A film pre-production engine for one feature film: scene breakdown, shoot days, cast bookings, schedule board, artist calendar, travel planner, call sheets, shoot progress and an editable movie budget. Every page can be edited, with save, undo and a history of saved versions. Clean sidebar dashboard with cards and tables, like a production management app.">
+<meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Engine">
+<style>
+:root{--ink:#09090b;--grey:#71717a;--red:#8C1D2C;--rule:#e4e4e7;--tint:#f4f4f5;--bg:#fafafa;--blue:#2563eb;--card:#fff;--ring:#a1a1aa;--sbw:252px;--radius:10px}
+*{box-sizing:border-box}html{-webkit-font-smoothing:antialiased}
+body{margin:0;font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg);font-feature-settings:"cv11","ss01"}
+/* sidebar */
+header{position:fixed;inset:0 auto 0 0;width:var(--sbw);z-index:6;background:#fff;border-right:1px solid var(--rule);padding:18px 12px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+header .brand{font-weight:700;letter-spacing:.14em;font-size:11px;display:flex;align-items:center;gap:8px;padding:0 8px}header .brand b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--ink);color:#fff;font-size:12px;letter-spacing:0}
+header .meta{color:var(--grey);font-size:11.5px;padding:2px 8px 0;line-height:1.4}
+#status{padding:0 8px}
+nav{display:flex;flex-direction:column;gap:2px;margin:0}
+.grp{display:flex;flex-direction:column;gap:1px;margin-top:10px}.gl{font-size:11px;font-weight:500;color:var(--grey);padding:6px 10px 4px;letter-spacing:.02em}
+nav a{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-radius:7px;color:#3f3f46;text-decoration:none;font-weight:500;font-size:13.5px;transition:background .12s}
+nav a:hover{background:var(--tint);color:var(--ink)}nav a.on{background:var(--tint);color:var(--ink);font-weight:600;box-shadow:inset 2px 0 0 var(--ink)}
+nav a .n{background:var(--ink);color:#fff;border-radius:999px;padding:0 7px;font-size:11px;line-height:18px;font-weight:600}
+main{margin-left:var(--sbw);padding:28px 36px 90px;max-width:1600px}
+/* type */
+h2{margin:0 0 4px;font-size:22px;font-weight:650;letter-spacing:-.02em}
+h3{font-size:14.5px;font-weight:600;letter-spacing:-.01em;color:var(--ink);margin:26px 0 10px;text-transform:none;border:0;padding:0}
+h4{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--ink)}
+.kicker{color:var(--grey);font-size:11px;letter-spacing:.08em;font-weight:600;text-transform:uppercase}
+.muted{color:var(--grey)}a{color:var(--ink);text-underline-offset:3px;text-decoration-color:#d4d4d8}a:hover{text-decoration-color:var(--ink)}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,"Courier New",monospace}
+.phead,.ehead{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap;margin-bottom:18px}.phead p{margin:6px 0 0;max-width:760px}
+/* surfaces */
+.card,.detail,.sheet{background:var(--card);border:1px solid var(--rule);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.card{padding:18px 20px;margin-bottom:14px}.card h4{color:var(--ink);letter-spacing:0;text-transform:none}
+.detail{padding:22px 26px;max-height:calc(100vh - 120px);overflow:auto}
+.list{max-height:calc(100vh - 200px);overflow:auto;border:1px solid var(--rule);border-radius:12px;background:#fff}
+.cols{display:grid;grid-template-columns:minmax(360px,38%) 1fr;gap:18px;align-items:start}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:2px 0 18px}
+.stats div{display:flex;flex-direction:column-reverse;justify-content:flex-end;background:#fff;border:1px solid var(--rule);border-radius:12px;padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.stats div b{display:block;font-size:24px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:4px}.stats div span{color:var(--grey);font-size:12.5px;font-weight:500}
+.big{font-size:30px;font-weight:700;display:block}
+/* controls */
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+input[type=search],select,textarea,input[type=text],input[type=date],input:not([type]){font:inherit;font-size:13.5px;height:36px;padding:0 12px;border:1px solid var(--rule);border-radius:8px;background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.03);transition:box-shadow .12s,border-color .12s}
+textarea{height:auto;padding:8px 12px;line-height:1.45;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px rgba(161,161,170,.28)}
+input[type=search]{min-width:320px}
+button{font:inherit;font-size:13.5px;font-weight:500;height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--rule);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:background .12s,opacity .12s;white-space:nowrap}
+button:hover{background:var(--tint)}button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}button.primary:hover{background:#27272a}
+button.small{height:30px;padding:0 10px;font-size:12.5px}button.ghost{border-color:transparent;box-shadow:none;background:transparent}button.ghost:hover{background:var(--tint)}
+button:disabled{opacity:.45;cursor:default}button:disabled:hover{background:#fff}button.primary:disabled:hover{background:var(--ink)}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:500;border:1px solid var(--rule);background:#fff;line-height:20px}
+.ok{background:#f0fdf4;color:#15803d;border-color:#bbf7d0}.bad{background:#fef2f2;color:#b91c1c;border-color:#fecaca}.warn{background:#fffbeb;color:#b45309;border-color:#fde68a}
+.pill{display:inline-block;background:var(--tint);border-radius:999px;padding:0 9px;margin:2px;font-size:12px;line-height:20px;border:1px solid var(--rule)}
+/* tables */
+table{border-collapse:separate;border-spacing:0;width:100%;background:#fff;border:1px solid var(--rule);border-radius:10px;overflow:hidden;font-variant-numeric:tabular-nums}
+.list table,.scroll table,.btable table,.calwrap table{border:0;border-radius:0}
+th{background:#fafafa;color:var(--grey);text-align:left;font-size:12px;font-weight:500;padding:9px 12px;border-bottom:1px solid var(--rule);position:sticky;top:0;z-index:1}
+td{border-bottom:1px solid #f1f1f3;padding:9px 12px;vertical-align:top;font-size:13px}tr:last-child td{border-bottom:0}
+tr.click{cursor:pointer}tr.click:hover td{background:#fafafa}
+.scroll{overflow:auto;border:1px solid var(--rule);border-radius:12px;background:#fff}
+.split{color:var(--red);font-weight:600}
+/* scene detail */
+.info{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+.info div{background:#fafafa;border:1px solid var(--rule);border-radius:9px;padding:8px 10px}.info span{display:block;font-size:11px;color:var(--grey);font-weight:500}.info b{font-size:13.5px;font-weight:600}
+.kv{display:grid;grid-template-columns:170px 1fr 170px 1fr;border:1px solid var(--rule);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.kv>div{padding:7px 10px;border-bottom:1px solid #f1f1f3;font-size:13px}.kv .k{background:#fafafa;color:var(--grey);font-weight:500;font-size:12px}.kv .wide{grid-column:span 3}
+.script{font-family:ui-monospace,"SF Mono","Courier New",monospace;font-size:13px;max-width:640px;background:#fff}
+.script p{margin:0 0 12px}.script .Character{margin:14px 0 0 38%}.script .Parenthetical{margin:0 0 0 30%}.script .Dialogue{margin:0 22% 12px 20%}.script .Transition{text-align:right}
+.jump{position:sticky;top:-22px;z-index:2;display:inline-flex;flex-wrap:wrap;gap:2px;padding:4px;margin:8px 0 0;background:var(--tint);border-radius:10px;border:1px solid var(--rule)}
+.jump a{cursor:pointer;font-size:12.5px;font-weight:500;padding:4px 10px;border-radius:7px;color:#3f3f46;text-decoration:none}.jump a:hover{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+details summary{cursor:pointer;font-weight:500;margin:8px 0}
+.form{background:#fafafa;border:1px solid var(--rule);border-radius:12px;padding:14px;margin:12px 0;display:none}.form.on{display:block}.form textarea{width:100%;min-height:76px}
+/* editing */
+.egroup{margin:18px 0}.egh{font-size:13px;font-weight:600;margin:0 0 8px;display:flex;align-items:center;gap:8px}.egh:before{content:"";width:6px;height:6px;border-radius:2px;background:var(--ink)}
+.ecard{border:1px solid var(--rule);border-radius:12px;background:#fff;margin-bottom:10px;overflow:hidden}
+.ech{display:flex;justify-content:space-between;gap:10px;padding:9px 14px;background:#fafafa;border-bottom:1px solid var(--rule);font-size:12.5px;font-weight:600}
+.egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px;padding:14px}
+.ef-w{display:flex;flex-direction:column;gap:4px;min-width:0}.ef-w.wide{grid-column:1/-1}
+.efl{font-size:11.5px;color:var(--grey);font-weight:500}.efl em{font-style:normal;color:#b45309;font-weight:500;margin-left:4px}.efl em.b{color:var(--blue)}
+.ef{width:100%}.ef-w.chg .ef{border-color:#f59e0b;background:#fffbeb;box-shadow:0 0 0 3px rgba(245,158,11,.15)}.ef-w.svd .ef{border-color:#bfdbfe;background:#eff6ff}
+.efx{height:36px;display:flex;align-items:center;padding:0 12px;border-radius:8px;background:#fafafa;border:1px dashed var(--rule);color:var(--grey);font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#ebar{position:fixed;left:calc(var(--sbw) + (100vw - var(--sbw))/2);bottom:20px;transform:translate(-50%,140%);transition:transform .22s cubic-bezier(.2,.8,.2,1);z-index:8;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--rule);border-radius:14px;padding:8px 8px 8px 16px;box-shadow:0 10px 30px rgba(0,0,0,.12),0 2px 6px rgba(0,0,0,.06);font-size:13.5px}
+#ebar.on{transform:translate(-50%,0)}#ebar .dot{width:8px;height:8px;border-radius:50%;background:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.18)}#ebar .dot.ok{background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.18)}
+.hrow{border-bottom:1px solid #f1f1f3;padding:4px 0}.hrow summary{display:flex;justify-content:space-between;align-items:center;gap:10px;list-style:none}.hrow summary::-webkit-details-marker{display:none}
+/* budget */
+.bhero{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:14px;margin-bottom:16px}.bhero .card{margin:0}
+.hero{background:linear-gradient(180deg,#fff,#fafafa)}.hnum{font-size:40px;font-weight:700;letter-spacing:-.035em;font-variant-numeric:tabular-nums;line-height:1.1;margin:6px 0 2px}.hnum.sm{font-size:30px}
+.sbar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:#f4f4f5;margin:16px 0 10px;gap:2px}.sbar span{display:block;height:100%;transition:width .25s}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--grey)}.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:9px;height:9px;border-radius:3px;display:inline-block}.legend b{color:var(--ink);font-weight:600}
+.top{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #f1f1f3;font-size:13px}.top:last-child{border:0}.top b{font-variant-numeric:tabular-nums;white-space:nowrap}.top span{min-width:0}
+.inr{display:flex;align-items:center;gap:10px;margin-top:6px}
+.seg{display:inline-flex;gap:2px;padding:4px;background:var(--tint);border:1px solid var(--rule);border-radius:11px;margin-bottom:12px;flex-wrap:wrap}
+.seg button{height:32px;border:0;box-shadow:none;background:transparent;color:#52525b;border-radius:8px}.seg button span{color:var(--grey);font-weight:400;margin-left:6px;font-variant-numeric:tabular-nums}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}.seg button:hover{background:rgba(255,255,255,.6)}
+.btable{border:1px solid var(--rule);border-radius:12px;overflow:auto;background:#fff;max-height:calc(100vh - 140px)}
+.btable td{vertical-align:middle;padding:6px 10px}.btable .r{text-align:right}.btable tr.has td{background:#fcfcfd}.btable .it{font-size:13px;line-height:1.35;display:block}
+.btable tfoot td{position:sticky;bottom:0;background:#fafafa;border-top:1px solid var(--rule);padding:10px}
+.amt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.big2{font-size:18px}
+.bi{height:32px;border:1px solid transparent;background:transparent;box-shadow:none;border-radius:7px;padding:0 8px;width:100%;font:inherit;font-size:13px}
+.bi:hover{border-color:var(--rule);background:#fff}.bi:focus{border-color:var(--ring);background:#fff;box-shadow:0 0 0 3px rgba(161,161,170,.28);outline:none}
+.bi.num{text-align:right;font-variant-numeric:tabular-nums}.cur{display:flex;align-items:center;gap:2px;color:var(--grey);font-size:12.5px}.cur .bi{flex:1}
+.meter{height:8px;background:var(--tint);border-radius:999px;overflow:hidden;margin:10px 0 4px}.meter div{height:100%;background:var(--ink);border-radius:999px;transition:width .25s}
+/* planning (kept) */
+.board{display:flex;gap:10px;overflow-x:auto;padding-bottom:10px;align-items:flex-start}.col{flex:0 0 200px;background:#fafafa;border:1px solid var(--rule);border-radius:12px;min-height:120px;padding:8px}.col.over{outline:2px dashed var(--ink)}
+.colh{font-size:12px;border-bottom:1px solid var(--rule);padding:2px 2px 8px;margin-bottom:8px;position:sticky;top:0;background:#fafafa}
+.uc{border:1px solid var(--rule);border-radius:9px;padding:7px 8px;margin-bottom:6px;font-size:12px;cursor:grab;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04)}.uc.mv{border-color:#fcd34d;background:#fffbeb}.uc.hl{outline:2px solid var(--blue)}.uc.sel{box-shadow:0 0 0 2px var(--ink)}
+.kid{display:inline-block;background:#7c3aed;color:#fff;border-radius:4px;font-size:10px;padding:0 5px;font-weight:600}
+.calwrap{max-height:calc(100vh - 260px);overflow:auto;border:1px solid var(--rule);border-radius:12px;background:#fff}.cal td,.cal th{padding:4px 5px;font-size:11px;text-align:center;border-right:1px solid #f4f4f5}.cal td.st,.cal th.st{text-align:left;position:sticky;left:0;background:#fff;min-width:170px;z-index:2}.cal th.st{background:#fafafa}
+.cal td.cy{background:#dcfce7;font-weight:600}.cal td.cb{background:#fee2e2;font-weight:600;color:#b91c1c}.cal td.cu{color:#b91c1c}
+.strip{display:flex;flex-wrap:wrap;gap:4px}.sq{display:inline-block;width:30px;height:26px;line-height:26px;text-align:center;border-radius:7px;font-size:11px;font-weight:600;text-decoration:none;color:#fff;background:#a1a1aa}
+.r-Gokarna{background:#15803d}.r-Hyderabad{background:#1d4ed8}.r-Mixed{background:var(--red)}.r-\?{background:#d4d4d8}
+.sheet{padding:26px 30px}.csh{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:12px}
+.csbox{display:grid;grid-template-columns:repeat(4,auto);gap:8px;align-self:start}.csbox div{background:#fafafa;border:1px solid var(--rule);border-radius:9px;padding:6px 12px}.csbox span{display:block;font-size:11px;color:var(--grey);font-weight:500}.csbox b{font-size:16px}
+.tg{cursor:pointer}.tg.on{background:#15803d;color:#fff;border-color:#15803d}
+.toast{position:fixed;top:18px;right:18px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;display:none;z-index:9;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+@media print{header,.noprint,#toast,#ebar{display:none!important}main{padding:0;margin:0;max-width:none}.sheet{border:0;padding:0;box-shadow:none}body{background:#fff}th{position:static}}
+.mbtn{display:none}
+.gate{max-width:380px;margin:12vh auto 0;background:#fff;border:1px solid var(--rule);border-radius:16px;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,.06)}.gate.in{margin-top:6vh}.gate form{display:flex;flex-direction:column;gap:10px;margin-top:14px}.gate input[type=password]{height:44px;font-size:16px}.gate .rem{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--grey)}.gate .err{color:#b91c1c;min-height:18px;margin:0;font-size:13px}.gate .brand{font-weight:700;letter-spacing:.14em;font-size:11px;display:flex;align-items:center;gap:8px;margin-bottom:18px}.gate .brand b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--ink);color:#fff}
+body.ro [data-edit],body.ro #cfb,body.ro #ebar,body.ro .badd,body.ro #bsave,body.ro #bundo,body.ro #bdisc,body.ro #bhist,body.ro #bbadge,body.ro .form,body.ro #ssave,body.ro #asave,body.ro .psave,body.ro #mvgo,body.ro #undoall{display:none!important}
+body.ro .bi,body.ro select.lr,body.ro select.lb{pointer-events:none}body.ro .uc{cursor:default}
+@media (max-width:980px){
+ header{position:sticky;top:0;width:auto;height:auto;max-height:100vh;border-right:0;border-bottom:1px solid var(--rule);padding:10px 14px;gap:6px;flex-direction:column}
+ .mtop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+ .mbtn{display:inline-flex;align-items:center;gap:6px;height:40px}
+ header .meta,#status,nav{display:none}header.open .meta,header.open #status{display:block}header.open nav{display:flex}
+ header.open{overflow:auto;max-height:100vh;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+ main{margin-left:0;padding:18px 16px 110px}
+ .cols,.bhero,.grid2{grid-template-columns:minmax(0,1fr)}.list{max-height:46vh}.detail{max-height:none;padding:18px}
+ .kv{grid-template-columns:120px minmax(0,1fr)}.kv .wide{grid-column:span 1}.info{grid-template-columns:repeat(2,minmax(0,1fr))}
+ input[type=search]{min-width:0;width:100%}#ebar{left:50%}
+}
+@media (max-width:600px){
+ body{font-size:15px}h2{font-size:20px}
+ input,select,textarea,.bi{font-size:16px!important}button{min-height:44px}button.small{min-height:38px}nav a{padding:11px 12px;font-size:15px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div b{font-size:20px}
+ .bar>*{flex:1 1 auto}.phead .bar,.ehead .bar{width:100%}
+ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+ .hnum{font-size:clamp(28px,9vw,40px)}.seg{display:flex;overflow-x:auto;flex-wrap:nowrap;width:100%}.seg button{flex:none}
+ .egrid{grid-template-columns:minmax(0,1fr)}.ech{flex-direction:column;gap:2px}
+ #ebar{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));transform:translateY(160%);justify-content:space-between;padding:8px 8px 8px 14px}#ebar.on{transform:none}
+ .col{flex-basis:78vw}.calwrap{max-height:none}.csbox{grid-template-columns:repeat(2,auto)}
+ .jump{position:static;display:flex;overflow-x:auto;flex-wrap:nowrap}.jump a{flex:none}
+ .script .Character{margin-left:30%}.script .Dialogue{margin:0 6% 12px 12%}
+}
+</style><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png"></head><body>
+<header id="hdr"><div class="mtop"><div class="brand"><b>J</b> JAGADANANDAKARAKA</div><button class="mbtn small" id="mbtn" aria-label="Menu">☰ Menu</button></div><div class="meta" id="meta"></div><span id="status"></span>
+<nav id="nav"></nav></header>
+<main id="main"></main><div class="toast" id="toast"></div>
+<script id="data" type="application/json">SHARE</script>
+<script>
+(async()=>{
+const raw=document.getElementById('data').textContent.trim();
+let D;
+const SHARE=raw==='SHARE', RO=SHARE;
+async function decryptFile(url,pin){const e=await (await fetch(url,{cache:'no-cache'})).json();const b=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+ const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b(e.salt),iterations:e.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+ const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b(e.iv)},key,b(e.ct));return JSON.parse(new TextDecoder().decode(pt))}
+function pinGate(){return new Promise(res=>{const m=document.getElementById('main');document.getElementById('hdr').style.display='none';m.style.marginLeft='0';
+ m.innerHTML=`<div class="gate"><div class="brand"><b>J</b> JAGADANANDAKARAKA</div><h2>Production engine</h2><p class="muted">View-only copy. Enter the PIN you were given.</p><form id="pf"><input id="pin" type="password" inputmode="text" autocomplete="current-password" placeholder="PIN" autofocus><label class="rem"><input type="checkbox" id="prem"> Remember on this device</label><button class="primary" type="submit">Open</button><p class="err" id="perr"></p></form></div>`;
+ const saved=(()=>{try{return localStorage.getItem('jk_share_pin')}catch(e){return null}})();
+ const go=async pin=>{document.getElementById('perr').textContent='Opening…';try{const d=await decryptFile('data.enc',pin);if(document.getElementById('prem')&&document.getElementById('prem').checked){try{localStorage.setItem('jk_share_pin',pin)}catch(e){}}document.getElementById('hdr').style.display='';m.style.marginLeft='';res(d)}catch(e){try{localStorage.removeItem('jk_share_pin')}catch(_){}document.getElementById('perr').textContent='That PIN did not open it. Try again.'}};
+ document.getElementById('pf').onsubmit=ev=>{ev.preventDefault();go(document.getElementById('pin').value)};
+ if(saved)go(saved)})}
+if(raw.startsWith('{')) D=JSON.parse(raw);
+else if(SHARE){ D=await pinGate(); document.body.classList.add('ro'); }
+else { document.getElementById('main').textContent='Loading the breakdown…'; D=await (await fetch('data.json')).json(); }
+const WEB=!raw.startsWith('{');
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const PKEY='jk_engine_pending';
+let DB=null, REMOTE=[], USR=null, UID=null;
+async function fillNames(){if(!USR)return;const els=[...document.querySelectorAll('.who[data-u]')];const ids=[...new Set(els.map(e=>e.dataset.u).filter(Boolean))];if(!ids.length)return;let ps={};try{ps=await USR.profiles(ids)}catch(e){}els.forEach(e=>{const n=(ps[e.dataset.u]&&ps[e.dataset.u].name)||'';e.textContent=n?(e.dataset.u===UID?n+' (you)':n):(e.dataset.u===UID?'You':'Someone')})}
+const who=id=>id?`<span class="who" data-u="${esc(id)}"></span>`:'';
+const lsGet=()=>{try{return JSON.parse(localStorage.getItem(PKEY)||'[]')}catch(e){return []}};
+const pending=()=>DB?REMOTE:lsGet();
+async function loadRemote(){try{const snap=await DB.collection('changes').where('status','==','new').get();REMOTE=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.ts||0)-(b.ts||0))}catch(e){REMOTE=[]}}
+async function addChange(c){if(RO){toast('This is a view-only copy.');return}c.when=new Date().toLocaleString();c.ts=Date.now();if(UID)c.by=UID;
+ if(c.key){const i=pending().findIndex(x=>x.key===c.key);if(i>=0)await removeChange(i)}
+ if(DB){const id='c'+c.ts+Math.random().toString(36).slice(2,6);try{await DB.collection('changes').doc(id).set({...c,status:'new'});REMOTE.push({id,...c,status:'new'})}catch(e){toast('Could not save: '+e.message);return}}
+ else{const p=lsGet();p.push(c);try{localStorage.setItem(PKEY,JSON.stringify(p))}catch(e){}}nav()}
+async function removeChange(i){const p=pending();const c=p[i];
+ if(DB){try{await DB.collection('changes').doc(c.id).delete();REMOTE.splice(i,1)}catch(e){toast('Could not remove: '+e.message)}}
+ else{p.splice(i,1);localStorage.setItem(PKEY,JSON.stringify(p))}nav()}
+async function clearChanges(){if(DB){for(const c of [...REMOTE]){try{await DB.collection('changes').doc(c.id).delete()}catch(e){}}REMOTE=[]}else localStorage.setItem(PKEY,'[]');nav()}
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',2200)}
+const V=D.version;
+$('#meta').textContent=`Script draft ${V.draft} · rebuilt ${D.generated} · master: ${V.master}`;
+const ne=D.issues.filter(i=>i[0]==='Must fix').length, nw=D.issues.length-ne;
+$('#status').innerHTML=RO?'<span class="badge">View only</span>':ne?`<span class="badge bad">${ne} to fix</span>`:nw?`<span class="badge warn">${nw} to look at</span>`:'<span class="badge ok">All checks passed</span>';
+const GROUPS=[['Breakdown',[['home','Overview'],['scenes','Scenes'],['days','Shoot days'],['cast','Cast']]],['Planning',[['board','Schedule board'],['calendar','Artist calendar'],['travel','Locations & travel'],['callsheet','Call sheets'],['progress','Progress'],['budget','Budget']]],['Records',[['history','History'],['log','Change log'],['checks','Checks'],['changes','My changes'],['files','Files']]]];
+function nav(){const cur=(location.hash.slice(1).split('/')[0])||'home';$('#nav').innerHTML=GROUPS.map(([g,tabs])=>[g,RO?tabs.filter(t=>!['changes','history','checks','log','files'].includes(t[0])):tabs]).map(([g,tabs])=>`<div class="grp"><span class="gl">${g}</span>${tabs.map(([k,l])=>`<a href="#${k}" class="${k===cur?'on':''}">${l}${k==='changes'&&pending().length?`<span class="n">${pending().length}</span>`:''}${k==='checks'&&D.issues.length?`<span class="n">${D.issues.length}</span>`:''}</a>`).join('')}</div>`).join('')}
+const kv=pairs=>{let h='<div class="kv">',open=null;const flush=()=>{if(open){h+=`<div class="k">${esc(open[0])}</div><div class="wide">${esc(open[1])}</div>`;open=null}};
+ for(const [k,v] of pairs){if((v||'').length>45||k.length>38){flush();h+=`<div class="k">${esc(k)}</div><div class="wide">${esc(v)}</div>`;continue}
+  if(!open){open=[k,v];continue}h+=`<div class="k">${esc(open[0])}</div><div>${esc(open[1])}</div><div class="k">${esc(k)}</div><div>${esc(v)}</div>`;open=null}flush();return h+'</div>'};
+const tbl=(hd,rows)=>`<table><tr>${hd.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+const sceneText=s=>[s.heading,s.info.map(x=>x[1]).join(' '),...s.sheets.map(x=>x.action+' '+x.fields.map(f=>f[1]).join(' ')),s.artists.map(a=>a.name).join(' '),s.art,s.costume.cont].join(' ').toLowerCase();
+D.scenes.forEach(s=>s._q=sceneText(s));
+const locs=[...new Set(D.scenes.map(s=>s.info[2][1]).filter(Boolean))].sort();
+let state={q:'',loc:'',flt:'',sel:null};
+
+function viewHome(){
+ const split=D.scenes.filter(s=>s.nd>1).length, checked=D.scenes.filter(s=>s.checked).length, flagged=D.scenes.filter(s=>s.status);
+ const log=(D.changelog.slice(1)).slice(-5).reverse(), hdr=D.changelog[0]||[];
+ const byDay=D.days.map(d=>({d:d.day,n:d.scenes.length,loc:(d.rows[0].fields.find(f=>f[0]==='Main location(s)')||['',''])[1]}));
+ $('#main').innerHTML=`<div class="stats">${D.totals.map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join('')}<div><b>${checked}/${D.scenes.length}</b><span>scenes checked</span></div><div><b>${split}</b><span>scenes split across days</span></div></div>
+ ${RO?'':`<div class="grid3">
+ <div class="card"><h4>Health of the breakdown</h4>${ne?`<p><span class="badge bad">${ne} to fix</span> ${nw?`<span class="badge warn">${nw} to look at</span>`:''}</p>`:nw?`<p><span class="badge warn">${nw} to look at</span></p>`:'<p><span class="badge ok">All checks passed</span></p>'}${D.passed.slice(0,4).map(p=>`<p style="margin:4px 0">✓ ${esc(p[0])}</p>`).join('')}<p><a href="#checks">See all checks ›</a></p></div>
+ <div class="card"><h4>Waiting for you</h4><p><b>${pending().length}</b> change${pending().length===1?'':'s'} noted, not yet applied. <a href="#changes">Open My changes ›</a></p><p><b>${D.scenes.length-checked}</b> scenes not yet ticked as checked. <a href="#scenes" id="unch">Show them ›</a></p>${flagged.length?`<p><b>${flagged.length}</b> scenes flagged by a new draft. <a href="#scenes" id="flg">Show them ›</a></p>`:''}</div>
+ <div class="card"><h4>Latest changes to the master</h4>${log.length?log.map(r=>`<p style="margin:4px 0"><span class="muted">${esc(r[0])}</span> · ${esc(r[3]||'')}</p>`).join(''):'<p class="muted">None yet.</p>'}<p><a href="#log">Full change log ›</a></p></div>
+ </div>`}
+ <h3>Shoot days at a glance</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px">${byDay.map(x=>`<a href="#days/${x.d}" class="card" style="margin:0;padding:8px 10px;text-decoration:none;color:inherit"><b>Day ${x.d}</b><br><span class="muted" style="font-size:12px">${esc(x.loc)} · ${x.n} scene${x.n===1?'':'s'}</span></a>`).join('')}</div>
+ <h3>How to use this page</h3>${RO?'<p class="muted">Find any scene, shoot day or role from the menu. This is a view-only copy: it refreshes whenever the breakdown is updated.</p>':`<p class="muted">Find any scene, shoot day or role, and use "Suggest a change" to note corrections. ${WEB?'On this online page your notes are saved for Claude.':'On this Mac page, copy your notes and paste them in the engine thread.'} Claude applies them to the master and rebuilds. Every rebuild refreshes this page.</p>`}`;
+ const u=$('#unch');if(u)u.onclick=()=>{state.flt='unchecked'};const f=$('#flg');if(f)f.onclick=()=>{state.flt='flag'};
+}
+function viewScenes(sel){
+ if(sel)state.sel=+sel; const m=$('#main');
+ m.innerHTML=`<div class="stats">${D.totals.map(([n,l])=>`<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>
+ <div class="bar"><input type="search" id="q" placeholder="Search heading, cast, location, props, costume…" value="${esc(state.q)}">
+ <select id="loc"><option value="">All locations</option>${locs.map(l=>`<option ${l===state.loc?'selected':''}>${esc(l)}</option>`).join('')}</select>
+ <select id="flt"><option value="">All scenes</option><option value="split" ${state.flt==='split'?'selected':''}>Split across days</option><option value="unchecked" ${state.flt==='unchecked'?'selected':''}>Not yet checked</option><option value="checked" ${state.flt==='checked'?'selected':''}>Checked</option><option value="flag" ${state.flt==='flag'?'selected':''}>Flagged by a new draft</option></select>
+ <span class="muted" id="cnt"></span></div><div class="cols"><div class="list" id="list"></div><div class="detail" id="detail"></div></div>`;
+ const draw=()=>{const q=state.q.toLowerCase().trim();const rows=D.scenes.filter(s=>(!q||q.split(/\s+/).every(w=>s._q.includes(w)||String(s.num)===w))&&(!state.loc||s.info[2][1]===state.loc)&&(state.flt!=='split'||s.nd>1)&&(state.flt!=='unchecked'||!s.checked)&&(state.flt!=='checked'||s.checked)&&(state.flt!=='flag'||s.status));
+  $('#cnt').textContent=`${rows.length} of ${D.scenes.length} scenes`;
+  $('#list').innerHTML=`<table><tr><th>#</th><th>Heading</th><th>Pg</th><th>Days</th><th>✓</th></tr>${rows.map(s=>`<tr class="click" data-n="${s.num}" style="${s.num===state.sel?'background:#F3F1EC':''}"><td><b>${s.num}</b></td><td class="mono" style="font-size:12px">${esc(s.heading)}${s.status?`<br><span class="badge warn">${esc(s.status)}</span>`:''}</td><td>${esc(s.page)}</td><td class="${s.nd>1?'split':''}">${s.days.map(d=>'D'+d).join(', ')}</td><td>${s.checked?'☑':'☐'}</td></tr>`).join('')}</table>`;
+  document.querySelectorAll('#list tr.click').forEach(tr=>tr.onclick=()=>{location.hash='scenes/'+tr.dataset.n});};
+ $('#q').oninput=e=>{state.q=e.target.value;draw()};$('#loc').onchange=e=>{state.loc=e.target.value;draw()};$('#flt').onchange=e=>{state.flt=e.target.value;draw()};
+ draw(); const s=D.scenes.find(x=>x.num===state.sel)||D.scenes[0]; detail(s); if(sel){const r=document.querySelector(`#list tr[data-n="${sel}"]`);r&&r.scrollIntoView({block:'nearest'})}
+ if(document.activeElement!==$('#q')&&state.q)$('#q').focus();
+}
+function changeForm(scope){return `<div class="form" id="cf"><b>Suggest a change for ${esc(scope)}</b><div class="bar" style="margin-top:8px"><select id="cfa"><option>Cast / artist</option><option>Costume</option><option>Props / art</option><option>Special requirement</option><option>Shoot day / schedule</option><option>Location</option><option>Script text / heading</option><option>Scene checked</option><option>Other</option></select></div><textarea id="cft" placeholder="Describe the change, e.g. add Vamshi to the cast; move unit 012.1 to Day 14"></textarea><div class="bar" style="margin-top:8px"><button class="primary" id="cfs">Add to my changes</button><button id="cfc">Cancel</button></div></div>`}
+function wireForm(scope){const f=$('#cf');$('#cfb').onclick=()=>{f.classList.add('on');$('#cft').focus()};$('#cfc').onclick=()=>f.classList.remove('on');
+ $('#cfs').onclick=async()=>{const t=$('#cft').value.trim();if(!t)return;await addChange({scope,area:$('#cfa').value,text:t});$('#cft').value='';f.classList.remove('on');toast(DB?'Saved. Claude picks it up on your next rebuild.':'Added to My changes')}}
+function detail(s){
+ const scope='scene '+s.num;
+ if(state.edit){editView('#detail','Scene '+s.num+' · '+s.heading,'EDITING · SCENE '+s.num,D.refs.scene[s.num]);return}
+ $('#detail').innerHTML=`<div class="kicker">SCENE ${s.num} · SCRIPT PAGE ${esc(s.page)} · ${esc(s.length)} PAGES ${s.checked?'· <span class="badge ok">checked</span>':''} ${s.status?`<span class="badge warn">${esc(s.status)}</span>`:''}</div>
+ <h2 class="mono">${s.num}. ${esc(s.heading)}</h2><div class="bar" style="margin-top:8px"><button class="small primary" data-edit="1">✎ Edit</button><button class="small" id="cfb">Suggest a change</button>${s.num>1?`<a href="#scenes/${s.num-1}">‹ prev</a>`:''}${s.num<D.scenes.length?`<a href="#scenes/${s.num+1}">next ›</a>`:''}</div>${changeForm(scope)}
+ <div class="info">${s.info.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+ <div class="jump">${[['sd','Shoot days'],['bd','Breakdown'],['ar','Artists'],['co','Costume'],['pr','Props'],['sp','Special'],['un','Units'],['tx','Script']].map(([i,l])=>`<a data-j="${i}">${l}</a>`).join('')}</div>
+ <h3 id="j-sd">Shoot days${s.nd>1?' · split across days':''}</h3>${s.calls.length?tbl(['Day','Unit','Call sheet','Report · pack-up','This scene','Camera min','Units'],s.calls.map(c=>[`<a href="#days/${c.day}"><b>Day ${c.day}</b></a><br><span class="muted">Calendar ${esc(c.cal)}</span>`,esc(c.crew),esc(c.call),esc(c.rp),esc(c.this),esc(c.mins),esc(c.units)])):'<p class="muted">No shoot units linked yet.</p>'}
+ <span id="j-bd"></span>${s.sheets.map(sh=>`<h3>Breakdown · sheet ${esc(sh.id)}</h3><p><b>${esc(sh.action)}</b></p>${kv(sh.fields)}${sh.vo.length?kv(sh.vo):''}`).join('')}
+ <span id="j-ar"></span>${s.artists.length?`<h3>Artists and call times (${s.artists.length})</h3>`+tbl(['Artist / role','Day · unit','Report','First','Last','Release','Hrs','Units · weight · notes'],s.artists.flatMap(a=>a.rows.map((r,i)=>[i?'':`<a href="#cast/${encodeURIComponent(a.name)}"><b>${esc(a.name)}</b></a>`,...r.map(esc)]))):''}
+ <span id="j-co"></span>${s.costume.rows.length?`<h3>Costume</h3><p><b>Continuity</b> ${esc(s.costume.cont)}</p>`+tbl(['Unit','Cast to verify','Look / continuity','Group','Change min','Day · crew'],s.costume.rows.map(r=>r.map(esc))):''}
+ <span id="j-pr"></span>${s.art?`<h3>Art, properties and set dressing</h3><p>${esc(s.art)}</p>`:''}
+ <span id="j-sp"></span>${s.special.rows.length||s.special.notes?`<h3>Special requirements</h3><p><b>Scene notes</b> ${esc(s.special.notes)}</p>`+(s.special.rows.length?tbl(['Unit','Action','Safety / coordination','Lighting / recce'],s.special.rows.map(r=>r.map(esc))):''):''}
+ <span id="j-un"></span>${s.units.length?`<h3>Shoot units</h3>`+s.units.map(u=>`<details><summary>${esc(u.title)} · ${esc(u.sub)}</summary><p><i>${esc(u.action)}</i></p>${kv(u.fields)}</details>`).join(''):''}
+ <h3 id="j-tx">Scene text</h3><div class="script">${s.paras.map(([t,r])=>`<p class="${esc(t)}">${r.map(([x,f])=>{x=esc(String(x).replace(/^\n+/,''));if(f&1)x='<b>'+x+'</b>';if(f&2)x='<i>'+x+'</i>';if(f&4)x='<u>'+x+'</u>';return x}).join('')||'&nbsp;'}</p>`).join('')}</div>`;
+ wireForm(scope); $('#detail').scrollTop=0;
+ document.querySelectorAll('.jump a').forEach(a=>a.onclick=()=>{const t=document.getElementById('j-'+a.dataset.j);if(t)$('#detail').scrollTo({top:t.offsetTop-$('#detail').offsetTop-8,behavior:'smooth'})});
+}
+function viewDays(sel){
+ const m=$('#main');const d=D.days.find(x=>x.day===+sel);
+ m.innerHTML=`<div class="cols"><div class="list"><table><tr><th>Day</th><th>Calendar</th><th>Locations</th><th>Scenes</th></tr>${D.days.map(x=>`<tr class="click" data-d="${x.day}" style="${d&&x.day===d.day?'background:#F3F1EC':''}"><td><b>Day ${x.day}</b>${x.rows.length>1?' <span class="pill">A+B</span>':''}</td><td>${esc((x.rows[0].fields.find(f=>f[0]==='Calendar day')||['',''])[1])}</td><td>${esc((x.rows[0].fields.find(f=>f[0]==='Main location(s)')||['',''])[1])}</td><td>${x.scenes.length}</td></tr>`).join('')}</table></div><div class="detail" id="detail"></div></div>`;
+ document.querySelectorAll('tr.click').forEach(tr=>tr.onclick=()=>location.hash='days/'+tr.dataset.d);
+ const x=d||D.days[0];
+ if(state.edit){editView('#detail','Shoot day '+x.day,'EDITING · SHOOT DAY',D.refs.day[x.day]);return}
+ $('#detail').innerHTML=`<h2>Shoot day ${x.day}</h2><div class="bar"><button class="small primary" data-edit="1">✎ Edit</button><button class="small" id="cfb">Suggest a change</button></div>${changeForm('Day '+x.day)}<p><b>Scenes</b> ${x.scenes.map(n=>`<a href="#scenes/${n}">${n}</a>`).join(', ')}</p>${x.rows.map(r=>`<h3>Shooting day · ${esc(r.crew)} unit</h3>${kv(r.fields)}`).join('')}${x.cal.length?'<h3>50-day calendar</h3>'+kv(x.cal):''}${x.par.length?'<h3>Parallel unit check</h3>'+kv(x.par):''}`;
+ wireForm('Day '+x.day);
+}
+function viewCast(sel){
+ const names=Object.keys(D.cast).sort((a,b)=>a.localeCompare(b));const cur=sel?decodeURIComponent(sel):names[0];
+ $('#main').innerHTML=`<div class="bar"><input type="search" id="cq" placeholder="Find a role…"></div><div class="cols"><div class="list" id="cl"></div><div class="detail" id="detail"></div></div>`;
+ const draw=q=>{$('#cl').innerHTML=`<table><tr><th>Role</th><th>Days</th><th>Scenes</th></tr>${names.filter(n=>!q||n.toLowerCase().includes(q)).map(n=>{const c=D.cast[n];return `<tr class="click" data-n="${esc(n)}" style="${n===cur?'background:#F3F1EC':''}"><td><b>${esc(n)}</b></td><td>${new Set(c.map(x=>x.day)).size}</td><td>${new Set(c.flatMap(x=>x.scenes)).size}</td></tr>`}).join('')}</table>`;
+  document.querySelectorAll('#cl tr.click').forEach(tr=>tr.onclick=()=>location.hash='cast/'+encodeURIComponent(tr.dataset.n))};
+ $('#cq').oninput=e=>draw(e.target.value.toLowerCase());draw('');
+ const c=D.cast[cur]||[];
+ if(state.edit){editView('#detail',cur,'EDITING · ARTIST BOOKINGS',D.refs.cast[cur]);return}
+ $('#detail').innerHTML=`<h2>${esc(cur)}</h2><p class="muted">${new Set(c.map(x=>x.day)).size} shoot days · ${c.reduce((a,x)=>a+(+x.hrs||0),0)} reserved hours</p><div class="bar"><button class="small primary" data-edit="1">✎ Edit</button><button class="small" id="cfb">Suggest a change</button></div>${changeForm(cur)}`+
+  tbl(['Day · unit','Report','First','Last','Release','Hrs','Scenes','Units'],c.map(x=>[`<a href="#days/${x.day}">Day ${x.day}</a> · ${esc(x.crew)}`,esc(x.rep),esc(x.first),esc(x.last),esc(x.rel),esc(x.hrs),x.scenes.map(n=>`<a href="#scenes/${n}">${n}</a>`).join(', '),esc(x.units)]));
+ wireForm(cur);
+}
+function viewLog(){$('#main').innerHTML=`<div class="card"><b>Change log</b> <span class="muted">from the master. Newest at the bottom.</span></div>`+tbl(D.changelog[0]||[],(D.changelog.slice(1)).map(r=>r.map(esc)))}
+function viewChecks(){
+ $('#main').innerHTML=`<div class="card"><b>Result of the last rebuild (${esc(D.generated)})</b>: ${ne} to fix, ${nw} to look at.</div>`+(D.issues.length?tbl(['Level','Tab','Where','What is wrong'],D.issues.map(i=>[`<span class="badge ${i[0]==='Must fix'?'bad':'warn'}">${esc(i[0])}</span>`,esc(i[1]),esc(i[2]),esc(i[3])])):'')+
+ `<h3>Checks that passed</h3>${D.passed.map(p=>`<p>✓ <b>${esc(p[0])}.</b> ${esc(p[1])}</p>`).join('')}${D.notes.length?'<h3>Notes</h3>'+D.notes.map(n=>`<p>${esc(n)}</p>`).join(''):''}`}
+function changesText(){const p=pending();const st=p.filter(c=>c.kind);return 'Engine changes for Jagadanandakaraka (draft '+V.draft+'):\n'+p.map((c,i)=>`${i+1}. [${c.scope} · ${c.area}] ${c.text}`).join('\n')+'\nPlease apply these to the master, log them and rebuild the engine.'+(st.length?'\n\nENGINE DATA (for Claude): '+JSON.stringify(st.map(c=>({kind:c.kind,data:c.data}))):'')}
+function viewChanges(){
+ const p=pending();
+ const intro=DB?'Saved online with this page, so you see the same list on any device. Claude reads it when you say "rebuild the engine" in the engine thread, applies each change to the master and marks it done.':(WEB?'Sign in to claude.ai to save changes here.':'Changes you note on this Mac. Nothing changes until you send them to Claude in the engine thread: copy them, or use the online engine page where they are saved for Claude.');
+ $('#main').innerHTML=`<div class="card"><b>My changes</b> <span class="muted">${intro}</span>
+ <div class="bar" style="margin-top:10px"><button class="primary" id="copy">Copy all for Claude</button>${WEB?'':'<button id="dl">Save as a text file</button>'}<button id="clr">Clear the list</button><span id="clrq"></span></div>
+ <div class="bar"><select id="na"><option>General</option><option>Cast / artist</option><option>Costume</option><option>Props / art</option><option>Special requirement</option><option>Shoot day / schedule</option><option>Location</option><option>Script text / heading</option></select><input type="text" id="ns" placeholder="Scene, day or role (optional)" style="width:220px"><input type="text" id="nt" placeholder="Describe a change…" style="flex:1;min-width:260px"><button id="add">Add</button></div></div>`+
+ (p.length?tbl(['#','For','Area','Change','Noted',''],p.map((c,i)=>[i+1,esc(c.scope),esc(c.area),esc(c.text),esc(c.when)+(c.by?'<br>'+who(c.by):''),`<button class="small" data-i="${i}">Remove</button>`])):'<p class="muted">No changes waiting. Use "Suggest a change" on any scene, day or role, or add one above.</p>')+`<textarea id="ct" style="position:absolute;left:-9999px"></textarea>`;
+ document.querySelectorAll('button[data-i]').forEach(b=>b.onclick=async()=>{await removeChange(+b.dataset.i);viewChanges()});
+ $('#add').onclick=async()=>{const t=$('#nt').value.trim();if(!t)return;await addChange({scope:$('#ns').value.trim()||'General',area:$('#na').value,text:t});viewChanges()};
+ $('#copy').onclick=async()=>{const t=changesText();try{await navigator.clipboard.writeText(t)}catch(e){const a=$('#ct');a.value=t;a.select();try{document.execCommand('copy')}catch(_){}}toast('Copied. Paste it in the engine thread.')};
+ if($('#dl'))$('#dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([changesText()],{type:'text/plain'}));a.download='Engine changes '+new Date().toLocaleDateString('en-CA')+'.txt';a.click()};
+ fillNames();
+ $('#clr').onclick=()=>{if(!pending().length)return;$('#clrq').innerHTML='Clear all? <button class="small" id="clry">Yes, clear</button>';$('#clry').onclick=async()=>{await clearChanges();viewChanges()}};
+}
+function viewFiles(){if(WEB){$('#main').innerHTML=`<div class="card"><b>Files</b><p>The shareable breakdown script, PDF and linked sheet are in iCloud Drive &gt; Jagadanandakaraka Engine &gt; 4 Shareable. This online page shows the master as of the last rebuild (${esc(D.generated)}).</p></div>`;return}$('#main').innerHTML=`<div class="card"><h3 style="margin-top:0">Shareable files (latest rebuild)</h3>${D.files.map(f=>`<p><a href="${encodeURI(f[1])}">${esc(f[0])}</a></p>`).join('')}
+ <h3>Folders</h3><p><a href="1%20Master/">1 Master</a> · <a href="2%20Script/">2 Script</a> · <a href="3%20Inbox/">3 Inbox</a> · <a href="4%20Shareable/">4 Shareable</a> · <a href="5%20Archive/">5 Archive</a> · <a href="6%20Reports/">6 Reports</a></p>
+ <p class="muted">If a link does nothing, open the folder in Finder instead. This page is rebuilt with every engine rebuild, so it always shows the master as of the last rebuild.</p></div>`}
+/* ================= PLANNING ================= */
+const P=D.plan||{units:[],dayinfo:{},artists:{},locplan:{},progress:{},calrows:{}};
+const tm=s=>{const m=/^(\d{1,2}):(\d{2})/.exec(s||'');return m?(+m[1])*60+(+m[2]):null};
+const hm=m=>m==null?'':String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')+(m>=1440?' +1':'');
+const keyOf=(d,c)=>d+'|'+c, H=m=>Math.round(m/6)/10;
+function rel(m,report){if(m==null)return null;const r=report??420;return (m<300&&r>=300)?m+1440:m}
+function pend(kind){return pending().filter(c=>c.kind===kind)}
+function settings(){const s={start:P.start,base:P.base,km:P.km};pend('setting').forEach(c=>Object.assign(s,c.data));return s}
+function artistInfo(role){const a={...(P.artists[role]||{actor:'',child:false,blocked:'',notes:'',note:''})};pend('artist').filter(c=>c.data.role===role).forEach(c=>Object.assign(a,c.data));return a}
+function locInfo(loc){const a={...(P.locplan[loc]||{region:'',planb:''})};pend('loc').filter(c=>c.data.loc===loc).forEach(c=>Object.assign(a,c.data));return a}
+function progInfo(k){const a={...(P.progress[k]||{status:'Not started',shot:'',packup:'',date:'',notes:''})};pend('progress').filter(c=>c.data.key===k).forEach(c=>Object.assign(a,c.data));return a}
+function effUnits(){
+ const moves={};pend('move').forEach(c=>moves[c.data.unit]=c.data);
+ const out=P.units.map(u=>{const di=P.dayinfo[keyOf(u.day,u.crew)]||{};const r=tm(di.report);return {...u,s:rel(tm(u.start),r),e:rel(tm(u.end),r),moved:false}});
+ for(const u of out){const mv=moves[u.id];if(!mv)continue;
+  const others=out.filter(x=>x!==u&&x.day===+mv.day&&x.crew===mv.crew&&!moves[x.id]);
+  const di=P.dayinfo[keyOf(mv.day,mv.crew)]||{};const last=Math.max(...others.map(x=>x.e||0),(tm(di.roll)||510)-15);
+  const dur=(u.e!=null&&u.s!=null)?Math.max(15,u.e-u.s):u.mins; u.from=keyOf(u.day,u.crew); u.day=+mv.day;u.crew=mv.crew;u.s=last+15;u.e=last+15+dur;u.moved=true}
+ return out}
+function dayKeys(units){const ks=new Set(Object.keys(P.dayinfo));units.forEach(u=>ks.add(keyOf(u.day,u.crew)));
+ return [...ks].sort((a,b)=>{const [da,ca]=a.split('|'),[db,cb]=b.split('|');return da-db||ca.localeCompare(cb)})}
+const calOf=d=>+(P.calrows[d]||d);
+function dateOf(d){const s=settings().start;if(!s)return '';const t=new Date(s+'T12:00:00');if(isNaN(t))return '';t.setDate(t.getDate()+calOf(d)-1);return t.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
+function blockedHit(role,day){const b=(artistInfo(role).blocked||'').toLowerCase();if(!b.trim())return false;
+ for(const tok of b.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)){const m=/^day\s*(\d+)$/.exec(tok);if(m&&+m[1]===day)return true;
+  const dt=new Date(tok);const s=settings().start;if(!isNaN(dt)&&s){const t=new Date(s+'T12:00:00');t.setDate(t.getDate()+calOf(day)-1);if(t.toDateString()===dt.toDateString())return true}}return false}
+function regionOf(loc,scen){const l=locInfo(loc);if(scen==='B'&&l.region==='Gokarna'&&l.planb==='Recreate near Hyderabad')return 'Hyderabad';return l.region||'?'}
+function warnings(units){
+ const W=[];const by={};units.forEach(u=>{(by[keyOf(u.day,u.crew)]=by[keyOf(u.day,u.crew)]||[]).push(u)});
+ for(const [k,us] of Object.entries(by)){const [d,c]=k.split('|');const di=P.dayinfo[k]||{};const rep=tm(di.report)||420;const end=Math.max(...us.map(u=>u.e||0));
+  if(end-rep>720)W.push({k,type:'Long day',msg:`Day ${d} ${c}: ${H(end-rep)} h from report (${di.report||'07:00'}) to last shot ${hm(end)}. Over 12 hours.`});
+  const regs=new Set(us.map(u=>regionOf(u.loc,'A')).filter(r=>r!=='?'));if(regs.size>1)W.push({k,type:'Travel',msg:`Day ${d} ${c} mixes ${[...regs].join(' and ')} locations on one day.`})}
+ const byDay={};units.forEach(u=>{(byDay[u.day]=byDay[u.day]||[]).push(u)});
+ for(const [d,us] of Object.entries(byDay)){const roles={};us.forEach(u=>u.cast.forEach(r=>{(roles[r]=roles[r]||[]).push(u)}));
+  for(const [r,ru] of Object.entries(roles)){ru.sort((a,b)=>a.s-b.s);
+   const crews=new Set(ru.map(u=>u.crew));if(crews.size>1){for(let i=0;i<ru.length;i++)for(let j=i+1;j<ru.length;j++){const a=ru[i],b=ru[j];if(a.crew!==b.crew&&a.s<b.e+30&&b.s<a.e+30){W.push({k:keyOf(d,a.crew),type:'Clash',msg:`Day ${d}: ${r} is needed on unit A and unit B at the same time (${a.id} ${hm(a.s)}–${hm(a.e)}, ${b.id} ${hm(b.s)}–${hm(b.e)}).`,role:r});i=ru.length;break}}}
+   if(blockedHit(r,+d))W.push({k:keyOf(d,ru[0].crew),type:'Unavailable',msg:`Day ${d}${dateOf(+d)?' ('+dateOf(+d)+')':''}: ${r} is marked unavailable but is called.`,role:r});
+   if(artistInfo(r).child){const on=(ru[ru.length-1].e+15)-(ru[0].s-60);
+    if(on>300)W.push({k:keyOf(d,ru[0].crew),type:'Child hours',msg:`Day ${d}: child artist ${r} is on set about ${H(on)} h (1 h before first shot to 15 min after last). The limit is 5 h a day.`,role:r});
+    let bs=ru[0].s,be=ru[0].e;for(const u of ru.slice(1)){if(u.s-be<30){be=Math.max(be,u.e)}else{if(be-bs>180)break;bs=u.s;be=u.e}}
+    if(be-bs>180)W.push({k:keyOf(d,ru[0].crew),type:'Child hours',msg:`Day ${d}: child artist ${r} works ${H(be-bs)} h without a 30-minute break (${hm(bs)}–${hm(be)}). The limit is 3 h at a stretch.`,role:r})}}}
+ const seq=Object.keys(byDay).map(Number).sort((a,b)=>a-b);let prev=null;
+ for(const d of seq){const regs=[...new Set(byDay[d].map(u=>regionOf(u.loc,'A')).filter(r=>r!=='?'))];if(regs.length===1){if(prev&&prev.r!==regs[0])W.push({k:keyOf(d,'A'),type:'Travel',msg:`Company move: Day ${prev.d} is in ${prev.r}, Day ${d} is in ${regs[0]} (about ${settings().km} km). Allow a travel day.`});prev={d,r:regs[0]}}}
+ return W}
+const WTYPES=['Clash','Child hours','Long day','Travel','Unavailable'];
+function wlist(W,limit){if(!W.length)return '<p><span class="badge ok">No warnings</span></p>';const c={};W.forEach(w=>c[w.type]=(c[w.type]||0)+1);
+ return `<p>${WTYPES.filter(t=>c[t]).map(t=>`<span class="badge ${t==='Travel'||t==='Long day'?'warn':'bad'}">${c[t]} ${t.toLowerCase()}</span>`).join(' ')}</p><details><summary>Show all ${W.length}</summary>${W.slice(0,limit||400).map(w=>`<p style="margin:3px 0"><b>${esc(w.type)}</b> · ${esc(w.msg)}</p>`).join('')}</details>`}
+
+/* ---------- schedule board ---------- */
+let boardSel=null, boardRole='', boardLoc='';
+function viewBoard(){
+ const units=effUnits(),W=warnings(units),keys=dayKeys(units);const maxD=Math.max(...units.map(u=>u.day));
+ for(let d=maxD+1;d<=maxD+3;d++)keys.push(keyOf(d,'A'));
+ const wByK={};W.forEach(w=>(wByK[w.k]=wByK[w.k]||[]).push(w));
+ const roles=[...new Set(units.flatMap(u=>u.cast))].sort(),locs=[...new Set(units.map(u=>u.loc))].sort();
+ const moved=pend('move');
+ $('#main').innerHTML=`<div class="card"><b>Schedule board</b> <span class="muted">Drag a unit to another day, or click it and choose a day. Each move is noted in My changes. The approved schedule is not touched until Claude applies it. Warnings update as you move.</span>
+ <div class="bar" style="margin-top:8px"><select id="br"><option value="">Highlight a role…</option>${roles.map(r=>`<option ${r===boardRole?'selected':''}>${esc(r)}</option>`).join('')}</select><select id="bl"><option value="">Highlight a location…</option>${locs.map(r=>`<option ${r===boardLoc?'selected':''}>${esc(r)}</option>`).join('')}</select><span class="muted">${moved.length} move${moved.length===1?'':'s'} noted</span>${moved.length?'<button class="small" id="undoall">Undo all moves</button>':''}</div>${wlist(W)}</div>
+ <div id="bsel"></div>
+ <div class="board">${keys.map(k=>{const [d,c]=k.split('|');const us=units.filter(u=>keyOf(u.day,u.crew)===k).sort((a,b)=>a.s-b.s);const di=P.dayinfo[k]||{};const mins=us.reduce((a,u)=>a+u.mins,0);const w=wByK[k]||[];
+  return `<div class="col" data-k="${k}"><div class="colh"><b>Day ${d}${c!=='A'||P.dayinfo[keyOf(d,'B')]?' · '+c:''}</b> <span class="muted">${dateOf(+d)||'Cal '+calOf(+d)}</span><br><span class="muted">${esc(di.loc||(us[0]||{}).loc||'Spare day')} · ${H(mins)} cam h</span>${w.length?`<br><span class="badge ${w.some(x=>x.type!=='Travel'&&x.type!=='Long day')?'bad':'warn'}" title="${esc(w.map(x=>x.msg).join('\n'))}">${w.length} warning${w.length>1?'s':''}</span>`:''}</div>
+  ${us.map(u=>{const hl=(boardRole&&u.cast.includes(boardRole))||(boardLoc&&u.loc===boardLoc);const kid=u.cast.some(r=>artistInfo(r).child);
+   return `<div class="uc ${u.moved?'mv':''} ${hl?'hl':''} ${boardSel===u.id?'sel':''}" draggable="true" data-u="${esc(u.id)}"><b>${esc(u.id)}</b> <span class="muted">sc ${u.sc.join(', ')}</span>${kid?' <span class="kid" title="Child artist">C</span>':''}<br><span style="font-size:11px">${hm(u.s)}–${hm(u.e)} · ${u.mins}m · ${esc(u.loc)}</span><br><span class="muted" style="font-size:11px">${esc(u.cast.slice(0,3).join(', '))}${u.cast.length>3?' +'+(u.cast.length-3):''}</span></div>`}).join('')}</div>`}).join('')}</div>`;
+ $('#br').onchange=e=>{boardRole=e.target.value;viewBoard()};$('#bl').onchange=e=>{boardLoc=e.target.value;viewBoard()};
+ if($('#undoall'))$('#undoall').onclick=async()=>{for(const c of pend('move')){await removeChange(pending().indexOf(c))}viewBoard()};
+ document.querySelectorAll('.uc').forEach(el=>{el.ondragstart=e=>{e.dataTransfer.setData('text/plain',el.dataset.u)};el.onclick=()=>{boardSel=el.dataset.u;showSel(units,keys)}});
+ document.querySelectorAll('.col').forEach(col=>{col.ondragover=e=>{e.preventDefault();col.classList.add('over')};col.ondragleave=()=>col.classList.remove('over');
+  col.ondrop=async e=>{e.preventDefault();col.classList.remove('over');const id=e.dataTransfer.getData('text/plain');if(id)await moveUnit(id,col.dataset.k)}});
+ if(boardSel)showSel(units,keys);
+}
+async function moveUnit(id,k){const [d,c]=k.split('|');const u=P.units.find(x=>x.id===id);if(!u)return;
+ if(keyOf(u.day,u.crew)===k){const i=pending().findIndex(x=>x.kind==='move'&&x.data.unit===id);if(i>=0)await removeChange(i)}
+ else await addChange({scope:'Unit '+id,area:'Shoot day / schedule',text:`Move unit ${id} (scene ${u.sc.join(', ')}) from Day ${u.day} ${u.crew} to Day ${d} ${c}`,kind:'move',key:'move:'+id,data:{unit:id,day:+d,crew:c}});
+ viewBoard()}
+function showSel(units,keys){const u=units.find(x=>x.id===boardSel);if(!u){$('#bsel').innerHTML='';return}
+ $('#bsel').innerHTML=`<div class="card"><b>Unit ${esc(u.id)}</b> · scene ${u.sc.map(n=>`<a href="#scenes/${n}">${n}</a>`).join(', ')} · ${esc(u.heading)}<br><span class="muted">${esc(u.desc)}</span><br>Now: Day ${u.day} ${u.crew}, ${hm(u.s)}–${hm(u.e)}${u.moved?` <span class="badge warn">moved from Day ${esc(u.from.replace('|',' '))}</span>`:''} · Cast: ${esc(u.cast.join(', '))}
+ <div class="bar" style="margin-top:8px">Move to <select id="mvk">${keys.map(k=>`<option value="${k}" ${k===keyOf(u.day,u.crew)?'selected':''}>Day ${k.replace('|',' · ')}</option>`).join('')}</select><button class="primary small" id="mvgo">Move</button>${u.moved?'<button class="small" id="mvundo">Put back</button>':''}<button class="small" id="mvx">Close</button></div></div>`;
+ $('#mvgo').onclick=()=>moveUnit(u.id,$('#mvk').value);$('#mvx').onclick=()=>{boardSel=null;$('#bsel').innerHTML='';viewBoard()};
+ if($('#mvundo'))$('#mvundo').onclick=()=>{const o=P.units.find(x=>x.id===u.id);moveUnit(u.id,keyOf(o.day,o.crew))}}
+
+/* ---------- artist calendar ---------- */
+let calQ='',calOnly='';
+function viewCalendar(sel){
+ const units=effUnits(),W=warnings(units);const days=[...new Set(units.map(u=>u.day))].sort((a,b)=>a-b);
+ const map={};units.forEach(u=>u.cast.forEach(r=>{map[r]=map[r]||{};(map[r][u.day]=map[r][u.day]||new Set()).add(u.crew)}));
+ const bad={};W.filter(w=>w.role).forEach(w=>{const d=+(/Day (\d+)/.exec(w.msg)||[])[1];(bad[w.role]=bad[w.role]||{})[d]=w.type});
+ let roles=Object.keys(map).map(r=>{const ds=Object.keys(map[r]).map(Number).sort((a,b)=>a-b);return {r,ds,first:ds[0],last:ds[ds.length-1],info:artistInfo(r)}});
+ roles.sort((a,b)=>b.ds.length-a.ds.length||a.r.localeCompare(b.r));
+ const q=calQ.toLowerCase();roles=roles.filter(x=>(!q||x.r.toLowerCase().includes(q)||(x.info.actor||'').toLowerCase().includes(q))&&(calOnly!=='child'||x.info.child)&&(calOnly!=='multi'||x.ds.length>1));
+ const cur=sel?decodeURIComponent(sel):null;
+ $('#main').innerHTML=`<div class="card"><b>Artist calendar</b> <span class="muted">Each row is a role; each column a shoot day (A or B unit). <span class="kid">C</span> = child artist. Red = clash, child-hours or unavailable. "Gap days" are shoot days between a role's first and last day when they are not called, where combining days can save calls.</span>
+ <div class="bar" style="margin-top:8px"><input type="search" id="cq2" placeholder="Find a role or actor…" value="${esc(calQ)}"><select id="co"><option value="">All roles</option><option value="multi" ${calOnly==='multi'?'selected':''}>Called on 2+ days</option><option value="child" ${calOnly==='child'?'selected':''}>Child artists</option></select><span class="muted">${roles.length} roles</span></div></div>
+ <div id="aed"></div>
+ <div class="scroll calwrap"><table class="cal"><tr><th class="st">Role</th><th>Days</th><th>Gap days</th>${days.map(d=>`<th title="${dateOf(d)}">${d}</th>`).join('')}</tr>
+ ${roles.map(x=>`<tr><td class="st"><a href="#calendar/${encodeURIComponent(x.r)}">${esc(x.r)}</a>${x.info.child?' <span class="kid">C</span>':''}${x.info.actor?`<br><span class="muted" style="font-size:11px">${esc(x.info.actor)}</span>`:''}</td><td>${x.ds.length}</td><td>${days.filter(d=>d>x.first&&d<x.last&&!x.ds.includes(d)).length}</td>${days.map(d=>{const s=map[x.r][d];const b=(bad[x.r]||{})[d];const un=blockedHit(x.r,d);return `<td class="${s?(b?'cb':'cy'):(un?'cu':'')}" title="${s?'Day '+d+' '+[...s].join('+')+(b?' · '+b:''):(un?'Unavailable':'')}">${s?[...s].join(''):(un?'×':'')}</td>`}).join('')}</tr>`).join('')}</table></div>`;
+ $('#cq2').oninput=e=>{calQ=e.target.value;viewCalendar(sel);const i=$('#cq2');i.focus();i.setSelectionRange(i.value.length,i.value.length)};$('#co').onchange=e=>{calOnly=e.target.value;viewCalendar(sel)};
+ if(cur){const a=artistInfo(cur);const r=roles.find(x=>x.r===cur)||{ds:[]};
+  $('#aed').innerHTML=`<div class="card"><b>${esc(cur)}</b> <span class="muted">called on ${r.ds.length} day${r.ds.length===1?'':'s'}: ${r.ds.map(d=>'D'+d).join(', ')}</span>
+  <div class="bar" style="margin-top:8px"><label>Actor <input type="text" id="aa" value="${esc(a.actor)}"></label><label>Child artist (under 14) <select id="ac"><option ${a.child?'':'selected'}>No</option><option ${a.child?'selected':''}>Yes</option></select></label></div>
+  <div class="bar"><label style="flex:1">Unavailable <input type="text" id="ab" style="width:100%" placeholder="Dates (2027-01-15) or shoot days (Day 12), separated by commas" value="${esc(a.blocked)}"></label></div>${a.note?`<p class="muted">${esc(a.note)}</p>`:''}
+  <div class="bar"><button class="primary small" id="asave">Save</button><a href="#cast/${encodeURIComponent(cur)}">Bookings for this role ›</a></div></div>`;
+  $('#asave').onclick=async()=>{const data={role:cur,actor:$('#aa').value.trim(),child:$('#ac').value==='Yes',blocked:$('#ab').value.trim()};
+   await addChange({scope:cur,area:'Cast / artist',text:`${cur}: actor "${data.actor||'—'}", child artist ${data.child?'Yes':'No'}, unavailable "${data.blocked||'—'}"`,kind:'artist',key:'artist:'+cur,data});toast('Saved to My changes');viewCalendar(sel)}}
+}
+
+/* ---------- travel & locations ---------- */
+function scen(units,mode){
+ const st=settings(),km=+st.km||650,byDay={};units.forEach(u=>(byDay[u.day]=byDay[u.day]||[]).push(u));
+ const seq=Object.keys(byDay).map(Number).sort((a,b)=>a-b);const R=d=>{const s=new Set(byDay[d].map(u=>regionOf(u.loc,mode==='B'?'B':'A')).filter(r=>r!=='?'));return s.size===1?[...s][0]:s.size?'Mixed':'?'};
+ const regs=seq.map(R);let moves=0,last=st.base||'Hyderabad';const blocks=[];let cur=null;
+ seq.forEach((d,i)=>{const r=regs[i];const base=(st.base||'Hyderabad');const where=r==='Mixed'?'Mixed':r;if(where!=='?'&&where!==last){moves++;last=where==='Mixed'?last:where}
+  if(where==='Gokarna'&&base!=='Gokarna'){if(cur&&cur.end===seq[i-1])cur.end=d;else{cur={start:d,end:d};blocks.push(cur)}}});
+ if(last!==(st.base||'Hyderabad'))moves++;
+ const nights=blocks.reduce((a,b)=>a+(calOf(b.end)-calOf(b.start)+1),0);
+ const gUnits=units.filter(u=>locInfo(u.loc).region==='Gokarna');const rec=mode==='B'?[...new Set(gUnits.filter(u=>locInfo(u.loc).planb==='Recreate near Hyderabad').map(u=>u.loc))]:[];
+ return {gdays:regs.filter(r=>r==='Gokarna').length,hdays:regs.filter(r=>r==='Hyderabad').length,mixed:regs.filter(r=>r==='Mixed').length,unk:regs.filter(r=>r==='?').length,moves,km:moves*km,nights,blocks:blocks.length,rec,recUnits:mode==='B'?gUnits.filter(u=>rec.includes(u.loc)).length:0,seq,regs}}
+function viewTravel(){
+ const units=effUnits(),st=settings();const A=scen(units,'A'),B=scen(units,'B');
+ const ratio=(Math.max(...Object.values(P.calrows).map(Number))||A.seq.length)/(A.seq.length||1);
+ const ideal={moves:A.gdays?2:0,nights:Math.round(A.gdays*ratio)+(A.gdays?2:0)};
+ const locs={};units.forEach(u=>{const l=locs[u.loc]=locs[u.loc]||{n:0,m:0,days:new Set()};l.n++;l.m+=u.mins;l.days.add(u.day)});
+ const unknown=Object.keys(locs).filter(l=>!locInfo(l).region);
+ $('#main').innerHTML=`<div class="card"><b>Locations and travel</b> <span class="muted">Days, moves and nights only. No costs. Story regions marked as guesses come from the scene headings, so confirm them in the table below. ${unknown.length?`<b>${unknown.length} locations have no region yet.</b>`:''}</span>
+ <div class="bar" style="margin-top:8px"><label>Home base <input type="text" id="sb" value="${esc(st.base)}" style="width:130px"></label><label>Gokarna ↔ Hyderabad km <input type="text" id="sk" value="${esc(st.km)}" style="width:70px"></label><label>First shoot date <input type="date" id="ss" value="${esc(st.start)}"></label><button class="small" id="ssave">Save</button></div></div>
+ <h3>Where each shoot day happens (current schedule, everything set in Gokarna shot in Gokarna)</h3>
+ <div class="strip">${A.seq.map((d,i)=>`<a href="#days/${d}" class="sq r-${A.regs[i]}" title="Day ${d}: ${A.regs[i]}">${d}</a>`).join('')}</div>
+ <p class="muted"><span class="sq r-Gokarna">G</span> Gokarna <span class="sq r-Hyderabad">H</span> Hyderabad <span class="sq r-Mixed">M</span> both on one day <span class="sq r-?">?</span> region not set</p>
+ <h3>Compare</h3><div class="scroll"><table><tr><th></th><th>A · As scheduled, Gokarna on location</th><th>B · As scheduled, with your plan B (recreate near Hyderabad)</th><th>C · Gokarna days grouped into one block</th></tr>
+ <tr><td>Shoot days in Gokarna</td><td>${A.gdays}</td><td>${B.gdays}</td><td>${A.gdays}</td></tr>
+ <tr><td>Shoot days in Hyderabad</td><td>${A.hdays}</td><td>${B.hdays}</td><td>${A.hdays}</td></tr>
+ <tr><td>Days mixing both</td><td>${A.mixed}</td><td>${B.mixed}</td><td>0</td></tr>
+ <tr><td>Company moves (each about ${esc(st.km)} km, a travel day)</td><td><b>${A.moves}</b></td><td><b>${B.moves}</b></td><td><b>${ideal.moves}</b></td></tr>
+ <tr><td>Road km for company moves</td><td>${A.km.toLocaleString()}</td><td>${B.km.toLocaleString()}</td><td>${(ideal.moves*(+st.km||650)).toLocaleString()}</td></tr>
+ <tr><td>Hotel nights away from ${esc(st.base)}, per person</td><td>${A.nights}</td><td>${B.nights}</td><td>about ${ideal.nights}</td></tr>
+ <tr><td>Gokarna-set locations recreated near Hyderabad</td><td>0</td><td>${B.rec.length} (${B.recUnits} units)${B.rec.length?'<br><span class="muted">'+esc(B.rec.join(', '))+'</span>':''}</td><td>0</td></tr></table></div>
+ <p class="muted">Hotel nights count calendar days from the first to the last day of each Gokarna stretch, rest days included. Column C keeps the current ratio of calendar days to shoot days (${ratio.toFixed(2)}) plus a travel day each way. It is an estimate until the board is re-ordered. A day with a "?" location is left out of the counts.</p>
+ <h3>Locations</h3><div class="scroll"><table><tr><th>Location</th><th>Units</th><th>Camera h</th><th>Shoot days</th><th>Story region</th><th>If set in Gokarna: plan B</th><th></th></tr>
+ ${Object.entries(locs).sort((a,b)=>b[1].n-a[1].n).map(([l,x])=>{const i=locInfo(l);return `<tr><td><b>${esc(l)}</b>${/guess/i.test(i.source||'')?'<br><span class="muted" style="font-size:11px">guess: confirm</span>':''}</td><td>${x.n}</td><td>${H(x.m)}</td><td style="font-size:12px">${[...x.days].sort((a,b)=>a-b).map(d=>`<a href="#days/${d}">${d}</a>`).join(', ')}</td>
+  <td><select data-l="${esc(l)}" class="lr"><option value=""></option>${['Gokarna','Hyderabad','Other'].map(o=>`<option ${i.region===o?'selected':''}>${o}</option>`).join('')}</select></td>
+  <td>${i.region==='Gokarna'?`<select data-l="${esc(l)}" class="lb"><option value=""></option>${['Shoot in Gokarna','Recreate near Hyderabad'].map(o=>`<option ${i.planb===o?'selected':''}>${o}</option>`).join('')}</select>`:''}</td><td></td></tr>`}).join('')}</table></div>`;
+ $('#ssave').onclick=async()=>{const data={base:$('#sb').value.trim()||'Hyderabad',km:$('#sk').value.trim()||'650',start:$('#ss').value};await addChange({scope:'Settings',area:'Planning settings',text:`Home base ${data.base}; Gokarna–Hyderabad ${data.km} km; first shoot date ${data.start||'not set'}`,kind:'setting',key:'setting',data});toast('Saved to My changes');viewTravel()};
+ document.querySelectorAll('select.lr,select.lb').forEach(s=>s.onchange=async()=>{const l=s.dataset.l;const cur=locInfo(l);const data={loc:l,region:s.classList.contains('lr')?s.value:cur.region,planb:s.classList.contains('lb')?s.value:cur.planb,source:'Set by you'};
+  await addChange({scope:l,area:'Location',text:`Location ${l}: story region ${data.region||'—'}${data.region==='Gokarna'?', plan B: '+(data.planb||'—'):''}`,kind:'loc',key:'loc:'+l,data});viewTravel()});
+}
+
+/* ---------- call sheets ---------- */
+function viewCallsheet(sel){
+ const keys=Object.keys(P.dayinfo).sort((a,b)=>{const [da,ca]=a.split('|'),[db,cb]=b.split('|');return da-db||ca.localeCompare(cb)});
+ const k=(sel&&P.dayinfo[decodeURIComponent(sel)])?decodeURIComponent(sel):keys[0];const [d,c]=k.split('|');const di=P.dayinfo[k];
+ const us=P.units.filter(u=>keyOf(u.day,u.crew)===k).map(u=>({...u,s:rel(tm(u.start),tm(di.report)),e:rel(tm(u.end),tm(di.report))})).sort((a,b)=>a.s-b.s);
+ const cast=Object.entries(D.cast).flatMap(([n,rows])=>rows.filter(x=>x.day===+d&&x.crew===c).map(x=>({n,...x}))).sort((a,b)=>(tm(a.rep)||0)-(tm(b.rep)||0)||a.n.localeCompare(b.n));
+ const mv=pend('move').filter(m=>keyOf(m.data.day,m.data.crew)===k||P.units.some(u=>u.id===m.data.unit&&keyOf(u.day,u.crew)===k));
+ $('#main').innerHTML=`<div class="bar noprint"><select id="csk">${keys.map(x=>`<option value="${x}" ${x===k?'selected':''}>Day ${x.replace('|',' · ')} — ${esc(P.dayinfo[x].loc)}</option>`).join('')}</select>${WEB?'<span class="muted">To print, open the page in your engine folder (Open Engine.html) and print from there.</span>':'<button class="primary" id="csp">Print</button>'}</div>
+ ${mv.length?`<p class="noprint"><span class="badge warn">${mv.length} noted move${mv.length>1?'s':''} touch this day</span> <span class="muted">The call sheet shows the approved schedule until Claude applies them.</span></p>`:''}
+ <div class="sheet"><div class="csh"><div><div class="kicker">${esc((D.version.project||'JAGADANANDAKARAKA').toUpperCase())} · CALL SHEET</div><h2 style="font-size:26px">Shoot day ${d}${P.dayinfo[keyOf(d,'B')]?' · '+c+' unit':''}</h2><div>${dateOf(+d)||'Date: ____________'} · calendar day ${esc(di.cal)}</div></div>
+ <div class="csbox"><div><span>Report</span><b>${esc(di.report)}</b></div><div><span>Camera roll</span><b>${esc(di.roll)}</b></div><div><span>Pack-up by</span><b>${esc(di.cap)}</b></div><div><span>Call</span><b>${esc(di.call)}</b></div></div></div>
+ <p><b>Location</b> ${esc(di.loc)} · ${esc(di.block)}<br><b>Meals</b> ${esc(di.meals)}<br><b>Rest</b> ${esc(di.rest)}</p>
+ <h3>Shooting order</h3>${tbl(['Time','Unit','Sc','I/E · time','Set','What we shoot','Cast','Min'],us.map(u=>[`${hm(u.s)}–${hm(u.e)}`,`<b>${esc(u.id)}</b>`,u.sc.join(', '),esc(u.ie+' · '+u.story),esc(u.loc+' / '+u.sub),esc(u.desc),esc(u.cast.join(', ')),u.mins]))}
+ <h3>Cast</h3>${tbl(['Artist / role','Actor','Report','First shot','Last shot','Release','Units'],cast.map(x=>[`<b>${esc(x.n)}</b>${artistInfo(x.n).child?' <span class="kid">C</span>':''}`,esc(artistInfo(x.n).actor),esc(x.rep),esc(x.first),esc(x.last),esc(x.rel),esc(x.units)]))}
+ <h3>Costume, props and special requirements</h3>${tbl(['Unit','Costume','Props / art','Special'],us.map(u=>[`<b>${esc(u.id)}</b>`,esc(u.costume),esc(u.props),esc(u.special)]))}
+ <p class="muted" style="margin-top:14px">Child artists (C): no more than 5 hours a day and 3 hours at a stretch; guardian present. Notes: ______________________________________________</p></div>`;
+ $('#csk').onchange=e=>location.hash='callsheet/'+encodeURIComponent(e.target.value);if($('#csp'))$('#csp').onclick=()=>window.print();
+}
+
+/* ---------- progress ---------- */
+function viewProgress(){
+ const keys=Object.keys(P.dayinfo).sort((a,b)=>{const [da,ca]=a.split('|'),[db,cb]=b.split('|');return da-db||ca.localeCompare(cb)});
+ const plannedU=k=>P.units.filter(u=>keyOf(u.day,u.crew)===k);const shotSet=new Set();let shotMin=0;
+ keys.forEach(k=>{const p=progInfo(k);const s=(p.status==='Shot')?plannedU(k).map(u=>u.id):(p.shot||'').split(/[,\s]+/).filter(Boolean);s.forEach(x=>shotSet.add(x))});
+ P.units.forEach(u=>{if(shotSet.has(u.id))shotMin+=u.mins});const totMin=P.units.reduce((a,u)=>a+u.mins,0);
+ const done=keys.filter(k=>progInfo(k).status==='Shot').length;
+ const scDone=D.scenes.filter(s=>s.units.length&&s.units.every(u=>shotSet.has(u.title.replace('Unit ','')))).length;
+ const scPart=D.scenes.filter(s=>s.units.some(u=>shotSet.has(u.title.replace('Unit ','')))&&!s.units.every(u=>shotSet.has(u.title.replace('Unit ',''))));
+ const pct=x=>Math.round(x*100);
+ $('#main').innerHTML=`<div class="card"><b>Shoot progress</b> <span class="muted">Mark each day as you go. Updates are noted in My changes and written into the master's Shoot Progress tab on the next rebuild.${WEB?'':' On this Mac page, notes stay on this Mac until you send them. The online page keeps them in one place for all devices.'}</span></div>
+ <div class="stats"><div><b>${done}/${keys.length}</b><span>unit days shot</span></div><div><b>${shotSet.size}/${P.units.length}</b><span>units shot</span></div><div><b>${pct(shotMin/totMin)}%</b><span>of camera hours</span></div><div><b>${scDone}/${D.scenes.length}</b><span>scenes complete</span></div><div><b>${scPart.length}</b><span>scenes part shot</span></div></div>
+ <div class="meter"><div style="width:${pct(shotMin/totMin)}%"></div></div>
+ ${scPart.length?`<p class="muted">Part shot: ${scPart.map(s=>`<a href="#scenes/${s.num}">${s.num}</a>`).join(', ')}</p>`:''}
+ <div class="scroll"><table><tr><th>Day</th><th>Planned units</th><th>Status</th><th>Units shot (click to toggle)</th><th>Actual date</th><th>Pack-up</th><th>Notes</th><th></th></tr>
+ ${keys.map(k=>{const p=progInfo(k);const [d,c]=k.split('|');const pu=plannedU(k);const sh=new Set(p.status==='Shot'?pu.map(u=>u.id):(p.shot||'').split(/[,\s]+/).filter(Boolean));
+  return `<tr data-k="${k}"><td><b>Day ${d}</b>${P.dayinfo[keyOf(d,'B')]?' '+c:''}<br><span class="muted" style="font-size:11px">${esc(P.dayinfo[k].loc)}</span></td><td>${pu.length}</td>
+  <td><select class="ps">${['Not started','Shot','Part shot','Moved','Cancelled'].map(o=>`<option ${p.status===o?'selected':''}>${o}</option>`).join('')}</select></td>
+  <td>${pu.map(u=>`<span class="pill tg ${sh.has(u.id)?'on':''}" data-u="${esc(u.id)}">${esc(u.id)}</span>`).join('')}</td>
+  <td><input type="date" class="pd" value="${esc(p.date)}"></td><td><input type="text" class="pp" value="${esc(p.packup)}" style="width:80px" placeholder="hh:mm"></td><td><input type="text" class="pn" value="${esc(p.notes)}" placeholder="Notes"></td><td><button class="small psave">Save</button></td></tr>`}).join('')}</table></div>`;
+ document.querySelectorAll('.tg').forEach(t=>t.onclick=()=>t.classList.toggle('on'));
+ document.querySelectorAll('.psave').forEach(b=>b.onclick=async()=>{const tr=b.closest('tr');const k=tr.dataset.k;const [d,c]=k.split('|');
+  const data={key:k,status:tr.querySelector('.ps').value,shot:[...tr.querySelectorAll('.tg.on')].map(x=>x.dataset.u).join(', '),date:tr.querySelector('.pd').value,packup:tr.querySelector('.pp').value.trim(),notes:tr.querySelector('.pn').value.trim()};
+  await addChange({scope:`Day ${d} ${c}`,area:'Shoot progress',text:`Day ${d} ${c}: ${data.status}; shot ${data.shot||'none'}${data.date?'; date '+data.date:''}${data.packup?'; pack-up '+data.packup:''}${data.notes?'; '+data.notes:''}`,kind:'progress',key:'progress:'+k,data});toast('Saved');viewProgress()});
+}
+
+/* ---------- budget ---------- */
+function inr(x){if(x==null||x===''||isNaN(+x))return '';const n=Math.round(+x);const s=String(Math.abs(n));let o=s;if(s.length>3){o=s.slice(0,-3).replace(/\B(?=(\d{2})+(?!\d))/g,',')+','+s.slice(-3)}return (n<0?'-':'')+'₹ '+o}
+const BKEY='jk_budget_versions';
+let BV=null, BED=null, BUNDO=[], BDIRTY=false, BSRC='';
+const bnum=v=>{if(v==null||v==='')return null;const n=parseFloat(String(v).replace(/[₹,\s]/g,''));return isNaN(n)?null:n};
+const bamt=l=>{const q=bnum(l.qty),r=bnum(l.rate),u=bnum(l.lump);return (q!=null&&r!=null?q*r:0)+(u||0)};
+function btot(d){const secs=d.sections.map(s=>s.lines.reduce((a,l)=>a+bamt(l),0));const sub=secs.reduce((a,b)=>a+b,0);const pct=bnum(d.cont_pct)||0;return {secs,sub,cont:sub*pct/100,grand:sub+sub*pct/100,filled:d.sections.map(s=>s.lines.filter(l=>bamt(l)).length)}}
+function fromBook(B){return {sections:B.sections.map(s=>({tab:s.tab,label:s.label,lines:s.lines.map(l=>({no:l.no,item:l.item,qty:l.qty??'',rate:l.rate??'',lump:l.lump??'',note:l.note||''}))})),cont_pct:B.cont_pct??''}}
+async function loadVersions(){if(BV)return BV;if(RO){BV=[];return BV}
+ if(DB){try{const snap=await DB.collection('budget').get();BV=snap.docs.map(d=>({id:d.id,...d.data()}))}catch(e){BV=[]}}
+ else{try{BV=JSON.parse(localStorage.getItem(BKEY)||'[]')}catch(e){BV=[]}}
+ BV.sort((a,b)=>b.ts-a.ts);return BV}
+async function saveVersion(label){if(RO){toast('This is a view-only copy.');return false}const t=btot(BED);const v={by:UID||'',ts:Date.now(),when:new Date().toLocaleString(),label:label||'',data:JSON.parse(JSON.stringify(BED)),grand:t.grand,where:DB?'online page':'Mac page'};
+ if(DB){const id='v'+v.ts;try{await DB.collection('budget').doc(id).set(v);v.id=id}catch(e){toast('Could not save: '+e.message);return false}}
+ else{const all=await loadVersions();try{localStorage.setItem(BKEY,JSON.stringify([v,...all]))}catch(e){toast('Could not save on this Mac: '+e.message);return false}}
+ BV.unshift(v);
+ await addChange({scope:'Budget',area:'Budget',text:`Budget saved ${v.when}: grand total ${inr(v.grand)}. Write it into the budget workbook.`,kind:'budget',key:'budget',data:{saved:v.when,ts:v.ts,budget:v.data}});
+ BDIRTY=false;return true}
+function bpush(){BUNDO.push(JSON.stringify(BED));if(BUNDO.length>200)BUNDO.shift()}
+window.addEventListener('beforeunload',e=>{if(BDIRTY){e.preventDefault();e.returnValue=''}});
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!e.shiftKey&&location.hash.startsWith('#budget')&&BUNDO.length){e.preventDefault();bundo()}});
+function bundo(){if(!BUNDO.length)return;BED=JSON.parse(BUNDO.pop());BDIRTY=true;drawBudget()}
+async function viewBudget(){
+ if(RO&&!D.budget){$('#main').innerHTML=`<div class="gate in"><h2>Budget</h2><p class="muted">The budget has its own PIN.</p><form id="bf"><input id="bpin" type="password" placeholder="Budget PIN"><button class="primary" type="submit">Unlock</button><p class="err" id="berr"></p></form></div>`;
+  $('#bf').onsubmit=async ev=>{ev.preventDefault();$('#berr').textContent='Unlocking…';try{D.budget=await decryptFile('budget.enc',$('#bpin').value);viewBudget()}catch(e){$('#berr').textContent='That PIN did not unlock the budget.'}};return}
+ const B=D.budget;
+ if(!B){$('#main').innerHTML='<div class="card"><b>Budget</b> <span class="muted">No budget workbook yet. Ask Claude to rebuild the engine and it will make one in the Budget folder.</span></div>';return}
+ $('#main').innerHTML='<div class="card">Loading the budget…</div>';
+ const vs=await loadVersions();
+ if(!BED){const bookTs=(B.mtime||0)*1000;if(vs.length&&vs[0].ts>bookTs){BED=JSON.parse(JSON.stringify(vs[0].data));BSRC=`your save of ${vs[0].when}`}else{BED=fromBook(B);BSRC=`the budget workbook as of the last rebuild (${D.generated})`}}
+ drawBudget()}
+let BTAB=0;
+function drawBudget(){const t=btot(BED);const L=x=>(x/100000).toLocaleString('en-IN',{maximumFractionDigits:2});const C=x=>(x/10000000).toLocaleString('en-IN',{maximumFractionDigits:3});
+ const allLines=BED.sections.flatMap((s,si)=>s.lines.map(l=>({...l,sec:s.label,a:bamt(l)}))).filter(l=>l.a).sort((a,b)=>b.a-a.a);
+ const nLines=BED.sections.reduce((a,s)=>a+s.lines.length,0),nFilled=t.filled.reduce((a,b)=>a+b,0);
+ const colors=['#18181b','#8C1D2C','#a1a1aa'];
+ const parts=[...t.secs.map((v,i)=>({l:BED.sections[i].label,v,c:colors[i]})),...(t.cont?[{l:'Contingency',v:t.cont,c:colors[2]}]:[])];
+ const inp=(si,li,f,cls,ph)=>`<input class="bi ${cls||''}" data-s="${si}" data-l="${li}" data-f="${f}" value="${esc(BED.sections[si].lines[li][f])}" placeholder="${ph||''}" inputmode="${f==='note'||f==='item'?'text':'decimal'}">`;
+ const tabs=[...BED.sections.map((s,i)=>[i,s.label,t.secs[i]]),['sum','Summary',t.grand]];
+ const sec=BED.sections[BTAB];
+ $('#main').innerHTML=`<div class="phead"><div><div class="kicker">PLANNING · BUDGET</div><h2>Movie budget</h2><p class="muted">Showing ${esc(BSRC)}. Type in any field: every total updates as you type.</p></div>
+ <div class="bar" style="margin:0"><span class="badge ${BDIRTY?'warn':'ok'}" id="bbadge">${BDIRTY?'Unsaved changes':'All saved'}</span><button id="bundo" ${BUNDO.length?'':'disabled'} title="Undo (⌘Z)">↶ Undo</button><button id="bdisc" ${BDIRTY?'':'disabled'}>Discard</button><button id="bhist">History · ${BV.length}</button><button class="primary" id="bsave">Save</button></div></div>
+ <div id="bhl"></div>
+ <div class="bhero"><div class="card hero"><div class="kicker">GRAND TOTAL</div><div class="hnum" id="hg">${inr(t.grand)}</div><div class="muted" id="hgl">${L(t.grand)} lakhs · ${C(t.grand)} crores</div>
+   <div class="sbar" id="sbar">${t.grand?parts.map(p=>`<span style="width:${p.v/t.grand*100}%;background:${p.c}" title="${esc(p.l)}: ${inr(p.v)}"></span>`).join(''):'<span style="width:100%;background:#e4e4e7"></span>'}</div>
+   <div class="legend" id="leg">${parts.map(p=>`<span><i style="background:${p.c}"></i>${esc(p.l)} <b>${inr(p.v)||'₹ 0'}</b></span>`).join('')}</div></div>
+  <div class="card"><div class="kicker">PROGRESS</div><div class="hnum sm" id="hp">${nFilled}<span class="muted">/${nLines}</span></div><div class="muted">lines with an amount</div><div class="meter"><div id="hpm" style="width:${nLines?nFilled/nLines*100:0}%"></div></div>
+   <div class="kicker" style="margin-top:14px">CONTINGENCY</div><div class="inr"><input class="bi num" data-f="cont_pct" value="${esc(BED.cont_pct)}" placeholder="0" inputmode="decimal" style="width:80px"><span class="muted">% of subtotal · <b id="hc">${inr(t.cont)||'₹ 0'}</b></span></div></div>
+  <div class="card"><div class="kicker">LARGEST LINES</div>${allLines.length?allLines.slice(0,5).map(l=>`<div class="top"><span>${esc(l.item.length>34?l.item.slice(0,34)+'…':l.item)}</span><b>${inr(l.a)}</b></div>`).join(''):'<p class="muted">Amounts you enter show up here.</p>'}</div></div>
+ <div class="seg">${tabs.map(([i,l,v])=>`<button class="${String(i)===String(BTAB)?'on':''}" data-bt="${i}">${esc(l)} <span>${inr(v)||'₹ 0'}</span></button>`).join('')}</div>
+ ${BTAB==='sum'?`<div class="card">${tbl(['','Amount','Lakhs','Crores'],[...BED.sections.map((s,i)=>[esc(s.label),`<b>${inr(t.secs[i])}</b>`,L(t.secs[i]),C(t.secs[i])]),['<b>Subtotal</b>',`<b>${inr(t.sub)}</b>`,L(t.sub),C(t.sub)],[`Contingency ${bnum(BED.cont_pct)||0}%`,inr(t.cont),L(t.cont),C(t.cont)],['<b>GRAND TOTAL</b>',`<b class="big2">${inr(t.grand)}</b>`,L(t.grand),C(t.grand)]])}</div>`:
+ `<div class="btable"><table><thead><tr><th style="width:44px">#</th><th>Item</th><th class="r" style="width:96px">Qty / days</th><th class="r" style="width:140px">Rate</th><th class="r" style="width:150px">Lump sum</th><th class="r" style="width:150px">Amount</th><th style="width:220px">Notes</th></tr></thead><tbody>
+  ${sec.lines.map((l,li)=>`<tr class="${bamt(l)?'has':''}"><td class="muted">${esc(l.no)}</td><td>${l.added?inp(BTAB,li,'item','','New item'):`<span class="it">${esc(l.item)}</span>`}</td><td class="r">${inp(BTAB,li,'qty','num','—')}</td><td class="r"><div class="cur">₹${inp(BTAB,li,'rate','num','0')}</div></td><td class="r"><div class="cur">₹${inp(BTAB,li,'lump','num','0')}</div></td><td class="r amt" id="ba${BTAB}_${li}">${bamt(l)?inr(bamt(l)):'<span class="muted">—</span>'}</td><td>${inp(BTAB,li,'note','','Add a note')}</td></tr>`).join('')}
+  </tbody><tfoot><tr><td></td><td><button class="small ghost badd" data-s="${BTAB}">+ Add a line</button></td><td></td><td></td><td class="r"><b>Total</b></td><td class="r amt" id="bt${BTAB}"><b>${inr(t.secs[BTAB])||'₹ 0'}</b></td><td></td></tr></tfoot></table></div>`}
+ <p class="muted" style="margin-top:14px">Amount = quantity × rate + lump sum. <b>Save</b> keeps a version in History (nothing is ever deleted) and notes it for Claude, who writes it into Budget › Jagadanandakaraka Budget.xlsx on the next rebuild, keeping the previous workbook in Budget › History. You can also type straight into that workbook in Numbers.</p>`;
+ document.querySelectorAll('.bi').forEach(el=>{el.addEventListener('input',()=>{const f=el.dataset.f;if(!el.dataset.pushed){bpush();el.dataset.pushed='1'}
+   if(f==='cont_pct')BED.cont_pct=el.value;else BED.sections[+el.dataset.s].lines[+el.dataset.l][f]=el.value;BDIRTY=true;liveUpdate(el)});
+  el.addEventListener('change',()=>{delete el.dataset.pushed})});
+ document.querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>{BTAB=b.dataset.bt==='sum'?'sum':+b.dataset.bt;drawBudget()});
+ $('#bsave').onclick=async()=>{if(await saveVersion()){toast('Saved. Claude puts it into the workbook on the next rebuild.');drawBudget()}};
+ $('#bundo').onclick=bundo;$('#bdisc').onclick=()=>{BED=null;BUNDO=[];BDIRTY=false;viewBudget()};
+ $('#bhist').onclick=()=>{const h=$('#bhl');if(h.innerHTML){h.innerHTML='';return}
+  h.innerHTML=`<div class="card"><h4>Saved versions</h4><p class="muted">Open a version to load it here, then Save to make it current. Earlier workbooks are in Budget › History.${DB?'':' These saves are on this Mac; the online page keeps one history for both Macs.'}</p>${BV.length?tbl(['Saved','By','Grand total',''],BV.map((v,i)=>[esc(v.when),v.by?who(v.by):esc(v.where||''),`<b>${inr(v.grand)}</b>`,`<button class="small bopen" data-i="${i}">Open</button>`])):'<p class="muted">No saves yet.</p>'}</div>`;
+  fillNames();h.querySelectorAll('.bopen').forEach(b=>b.onclick=()=>{const v=BV[+b.dataset.i];bpush();BED=JSON.parse(JSON.stringify(v.data));BSRC=`your save of ${v.when} (opened from History)`;BDIRTY=true;drawBudget()})};
+ document.querySelectorAll('.badd').forEach(b=>b.onclick=()=>{bpush();const s=BED.sections[+b.dataset.s];s.lines.push({no:String(s.lines.filter(l=>/^\d+$/.test(l.no)).length+1),item:'',qty:'',rate:'',lump:'',note:'',added:true});BDIRTY=true;drawBudget()});
+ ebar();if(RO)document.querySelectorAll('.bi').forEach(i=>i.readOnly=true);
+}
+function drawStats(){}
+function drawBar(){const u=$('#bundo'),d=$('#bdisc'),bg=$('#bbadge');if(u)u.disabled=!BUNDO.length;if(d)d.disabled=!BDIRTY;if(bg){bg.className='badge '+(BDIRTY?'warn':'ok');bg.textContent=BDIRTY?'Unsaved changes':'All saved'}}
+function liveUpdate(el){const t=btot(BED);const L=x=>(x/100000).toLocaleString('en-IN',{maximumFractionDigits:2}),C=x=>(x/10000000).toLocaleString('en-IN',{maximumFractionDigits:3});
+ if(el.dataset.s!=null){const si=+el.dataset.s,li=+el.dataset.l;const a=bamt(BED.sections[si].lines[li]);const c=$('#ba'+si+'_'+li);if(c)c.innerHTML=a?inr(a):'<span class="muted">—</span>';const tt=$('#bt'+si);if(tt)tt.innerHTML='<b>'+(inr(t.secs[si])||'₹ 0')+'</b>';el.closest('tr')&&el.closest('tr').classList.toggle('has',!!a)}
+ $('#hg').textContent=inr(t.grand)||'₹ 0';$('#hgl').textContent=`${L(t.grand)} lakhs · ${C(t.grand)} crores`;$('#hc').textContent=inr(t.cont)||'₹ 0';
+ const parts=[...t.secs,...(t.cont?[t.cont]:[])];const cols=['#18181b','#8C1D2C','#a1a1aa'];$('#sbar').innerHTML=t.grand?parts.map((v,i)=>`<span style="width:${v/t.grand*100}%;background:${cols[i]}"></span>`).join(''):'<span style="width:100%;background:#e4e4e7"></span>';
+ const labs=[...BED.sections.map(s=>s.label),...(t.cont?['Contingency']:[])];$('#leg').innerHTML=parts.map((v,i)=>`<span><i style="background:${cols[i]}"></i>${esc(labs[i])} <b>${inr(v)||'₹ 0'}</b></span>`).join('');
+ const nL=BED.sections.reduce((a,s)=>a+s.lines.length,0),nF=t.filled.reduce((a,b)=>a+b,0);$('#hp').innerHTML=`${nF}<span class="muted">/${nL}</span>`;$('#hpm').style.width=(nL?nF/nL*100:0)+'%';
+ document.querySelectorAll('.seg button').forEach((b,i)=>{const v=i<BED.sections.length?t.secs[i]:t.grand;const sp=b.querySelector('span');if(sp)sp.textContent=inr(v)||'₹ 0'});
+ drawBar()}
+
+/* ================= EDITING (all pages) ================= */
+const EKEY='jk_unsaved_edits', SKEY='jk_edit_saves';
+let ED=(()=>{try{return JSON.parse(localStorage.getItem(EKEY)||'{}')}catch(e){return {}}})(), EUNDO=[], ESAVES=null;
+const ekey=(t,r,f)=>t+'|'+r+'|'+f;
+const eput=()=>{try{localStorage.setItem(EKEY,JSON.stringify(ED))}catch(e){}};
+function recVal(t,r,f){const R=D.rec[t];if(!R||!R.r[r])return '';const i=R.h.indexOf(f);return i<0?'':(R.r[r][i]??'')}
+function savedVal(t,r,f){let v;for(const c of pend('edits'))for(const e of c.data.edits||[])if(e.tab===t&&String(e.row)===String(r)&&e.field===f)v=e.new;return v}
+function curVal(t,r,f){const k=ekey(t,r,f);if(ED[k])return ED[k].new;const s=savedVal(t,r,f);return s!==undefined?s:recVal(t,r,f)}
+const LONG=/description|action|one-line|notes|costume look|art &|safety|lighting|cast|special|booking|heading|meal|rest|story times|unit ids/i;
+const NOEDIT={'Scene Links':['Script scene','Scene heading','Script page','Length (pages)','Final Draft scene ID']};
+function editPanel(refs){if(!refs||!refs.length)return '<p class="muted">Nothing to edit here.</p>';
+ const groups=[];refs.forEach(([t,r,label])=>{let g=groups.find(x=>x.label.split(' · ')[0]===label.split(' · ')[0]&&t!=='Artist Schedule'&&t!=='Scene Links'&&t!=='One Line Order');if(!g){g={label:label.split(' · ')[0],items:[]};groups.push(g)}g.items.push([t,r,label])});
+ return groups.map(g=>`<section class="egroup"><div class="egh">${esc(g.label)}</div>${g.items.map(([t,r,label])=>{const R=D.rec[t];if(!R)return '';
+  return `<div class="ecard"><div class="ech"><span>${esc(t)}</span><span class="muted">${esc(label)} · row ${esc(r)}</span></div><div class="egrid">${R.h.map(f=>{const k=ekey(t,r,f),v=curVal(t,r,f),o=recVal(t,r,f),fixed=(NOEDIT[t]||[]).includes(f);
+   const st=ED[k]?'chg':(savedVal(t,r,f)!==undefined?'svd':'');const long=LONG.test(f)||String(v).length>48;
+   return `<label class="ef-w ${long?'wide':''} ${st}"><span class="efl">${esc(f)}${st==='chg'?` <em>was “${esc(o)||'blank'}”</em>`:st==='svd'?' <em class="b">saved · applies on rebuild</em>':''}</span>${fixed?`<div class="efx">${esc(v)||'—'}</div>`:long?`<textarea class="ef" rows="${Math.min(5,Math.max(1,Math.ceil(String(v).length/60)))}" data-t="${esc(t)}" data-r="${esc(r)}" data-f="${esc(f)}" data-l="${esc(label)}">${esc(v)}</textarea>`:`<input class="ef" data-t="${esc(t)}" data-r="${esc(r)}" data-f="${esc(f)}" data-l="${esc(label)}" value="${esc(v)}">`}</label>`}).join('')}</div></div>`}).join('')}</section>`).join('')}
+function editView(target,title,sub,refs){
+ $(target).innerHTML=`<div class="ehead"><div><div class="kicker">${esc(sub)}</div><h2>${esc(title)}</h2></div><div class="bar" style="margin:0"><button id="edone">Done editing</button></div></div>
+ <p class="muted" style="margin-top:0">Change any field; changed fields turn amber. <b>Save</b> (bottom bar) keeps your edits and notes them for Claude, who writes them into the master on the next rebuild, after a backup. Nothing is ever deleted: every save is in History.</p>${editPanel(refs)}`;
+ $('#edone').onclick=()=>{state.edit=false;route()}}
+document.addEventListener('focusin',e=>{if(e.target.classList&&e.target.classList.contains('ef'))e.target._p=0});
+document.addEventListener('input',e=>{const el=e.target;if(!el.classList||!el.classList.contains('ef'))return;
+ if(!el._p){EUNDO.push(JSON.stringify(ED));if(EUNDO.length>300)EUNDO.shift();el._p=1}
+ const t=el.dataset.t,r=el.dataset.r,f=el.dataset.f,k=ekey(t,r,f),base=(savedVal(t,r,f)??recVal(t,r,f));
+ if(el.value===base)delete ED[k];else ED[k]={tab:t,row:r,field:f,old:recVal(t,r,f),new:el.value,where:el.dataset.l};
+ eput();const w=el.closest('.ef-w');if(w){w.classList.toggle('chg',!!ED[k])}ebar()});
+document.addEventListener('focusout',e=>{if(e.target.classList&&e.target.classList.contains('ef'))e.target._p=0});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-edit]');if(b){state.edit=true;route()}});
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!e.shiftKey&&!location.hash.startsWith('#budget')&&EUNDO.length&&!(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&!document.activeElement.classList.contains('ef'))){e.preventDefault();eundo()}});
+window.addEventListener('beforeunload',e=>{if(Object.keys(ED).length){e.preventDefault();e.returnValue=''}});
+function eundo(){if(!EUNDO.length)return;ED=JSON.parse(EUNDO.pop());eput();route()}
+async function loadSaves(){if(ESAVES)return ESAVES;if(DB){try{const s=await DB.collection('edits').get();ESAVES=s.docs.map(d=>({id:d.id,...d.data()}))}catch(e){ESAVES=[]}}else{try{ESAVES=JSON.parse(localStorage.getItem(SKEY)||'[]')}catch(e){ESAVES=[]}}ESAVES.sort((a,b)=>b.ts-a.ts);return ESAVES}
+async function esave(){if(RO)return;const items=Object.values(ED);if(!items.length)return;const v={by:UID||'',ts:Date.now(),when:new Date().toLocaleString(),edits:items,where:DB?'online page':'Mac page'};
+ await loadSaves();
+ if(DB){try{await DB.collection('edits').doc('e'+v.ts).set(v);v.id='e'+v.ts}catch(e){toast('Could not save: '+e.message);return}}
+ else{try{localStorage.setItem(SKEY,JSON.stringify([v,...ESAVES]))}catch(e){toast('Could not save on this Mac: '+e.message);return}}
+ ESAVES.unshift(v);
+ const sum=items.slice(0,3).map(x=>`${x.where}: ${x.field} → “${String(x.new).slice(0,40)}”`).join('; ')+(items.length>3?` and ${items.length-3} more`:'');
+ await addChange({scope:items.length+' field edit'+(items.length>1?'s':''),area:'Page edits',text:sum,kind:'edits',key:'edits:'+v.ts,data:{when:v.when,edits:items}});
+ ED={};EUNDO=[];eput();toast('Saved. Claude writes it into the master on the next rebuild.');route()}
+function ebar(){let b=$('#ebar');if(!b){b=document.createElement('div');b.id='ebar';document.body.appendChild(b)}
+ const n=Object.keys(ED).length,onBudget=location.hash.startsWith('#budget');
+ if(onBudget||(!n&&!EUNDO.length)){b.className='';b.innerHTML='';return}
+ b.className='on';b.innerHTML=`<span class="dot ${n?'':'ok'}"></span><span>${n?`<b>${n}</b> unsaved edit${n>1?'s':''}`:'All saved'}</span><button id="eu" ${EUNDO.length?'':'disabled'}>Undo</button><button id="ed" ${n?'':'disabled'}>Discard</button><button class="primary" id="es" ${n?'':'disabled'}>Save</button>`;
+ $('#eu').onclick=eundo;$('#ed').onclick=()=>{EUNDO.push(JSON.stringify(ED));ED={};eput();route()};$('#es').onclick=esave}
+async function viewHistory(){$('#main').innerHTML='<div class="card">Loading history…</div>';const S=await loadSaves();const BVs=await loadVersions();
+ const waiting=new Set(pend('edits').map(c=>c.key));
+ $('#main').innerHTML=`<div class="phead"><div><div class="kicker">RECORDS</div><h2>History</h2><p class="muted">Every save you make on these pages, and every earlier file the engine has kept. Nothing here is ever deleted.${DB?'':' Saves on this Mac page stay on this Mac; the online engine page keeps one history for both Macs.'}</p></div></div>
+ <div class="grid2"><div class="card"><h4>Saved edits</h4>${S.length?S.map(v=>{const w=waiting.has('edits:'+v.ts)&&!v.withdrawn;return `<details class="hrow"><summary><span><b>${esc(v.when)}</b> · ${v.edits.length} field${v.edits.length>1?'s':''} · <span class="muted">${v.by?who(v.by):esc(v.where||'')}</span></span><span class="badge ${v.withdrawn?'':w?'warn':'ok'}">${v.withdrawn?'Withdrawn':w?'Waiting for rebuild':'Sent to master'}</span></summary>${tbl(['Where','Field','Was','Now'],v.edits.map(x=>[esc(x.where),esc(x.field),esc(x.old),`<b>${esc(x.new)}</b>`]))}${w?`<div class="bar" style="margin-top:8px"><button class="small hw" data-k="edits:${v.ts}">Withdraw this save</button></div>`:''}</details>`}).join(''):'<p class="muted">No saves yet. Open a scene, a shoot day or a role and press ✎ Edit.</p>'}</div>
+ <div class="card"><h4>Budget saves</h4>${BVs.length?tbl(['Saved','By','Grand total'],BVs.map(v=>[esc(v.when),v.by?who(v.by):esc(v.where||''),`<b>${inr(v.grand)}</b>`])):'<p class="muted">No budget saves yet.</p>'}<p><a href="#budget">Open the budget ›</a></p></div></div>
+ <div class="card"><h4>Earlier files kept by the engine</h4><p class="muted">In iCloud Drive › Jagadanandakaraka Engine. Earlier masters, shareable sets, scene files and budget workbooks, newest first.</p>${D.archive.length?tbl(['Folder','Name'],D.archive.slice(0,200).map(a=>[esc(a[0]),esc(a[1])])):'<p class="muted">None yet.</p>'}</div>`;
+ fillNames();
+ document.querySelectorAll('.hw').forEach(b=>b.onclick=async()=>{const i=pending().findIndex(c=>c.key===b.dataset.k);if(i>=0)await removeChange(i);const v=ESAVES.find(x=>'edits:'+x.ts===b.dataset.k);if(v){v.withdrawn=true;if(DB){try{await DB.collection('edits').doc(v.id).set(v)}catch(e){}}else localStorage.setItem(SKEY,JSON.stringify(ESAVES))}toast('Withdrawn. It stays in History.');viewHistory()})}
+
+function route(){nav();setTimeout(ebar,0);const [v,a]=location.hash.slice(1).split('/');({home:viewHome,board:viewBoard,calendar:viewCalendar,travel:viewTravel,callsheet:viewCallsheet,progress:viewProgress,budget:viewBudget,history:viewHistory,scenes:viewScenes,days:viewDays,cast:viewCast,log:viewLog,checks:viewChecks,changes:viewChanges,files:viewFiles}[v]||viewHome)(a)}
+window.onhashchange=()=>{state.edit=false;$('#hdr').classList.remove('open');route()};route();
+$('#mbtn').onclick=()=>$('#hdr').classList.toggle('open');
+if(WEB&&window.claude){claude.use('user').then(async u=>{if(u){USR=u;try{UID=await u.id()}catch(e){}fillNames()}});claude.use('db').then(db=>{if(db){DB=db;BV=null;BED=null;ESAVES=null;loadRemote().then(()=>{nav();const h0=(location.hash.slice(1).split('/')[0]);if(h0==='changes')viewChanges();if(h0==='budget')viewBudget()})}})}
+})();
+</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script></body></html>
