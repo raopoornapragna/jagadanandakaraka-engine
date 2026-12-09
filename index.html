@@ -97,6 +97,9 @@ details summary{cursor:pointer;font-weight:500;margin:8px 0}
 .amt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.big2{font-size:18px}
 .bi{height:32px;border:1px solid transparent;background:transparent;box-shadow:none;border-radius:7px;padding:0 8px;width:100%;font:inherit;font-size:13px}
 .bi:hover{border-color:var(--rule);background:#fff}.bi:focus{border-color:var(--ring);background:#fff;box-shadow:0 0 0 3px rgba(161,161,170,.28);outline:none}
+.btable{overflow-x:auto}.btable table{min-width:1180px}.btable td:nth-child(2){min-width:200px}.btable .bu{min-width:92px}.btable .cur .bi{min-width:110px}
+.bu{height:32px;border:1px solid var(--rule);border-radius:7px;background:#fff;font:inherit;font-size:13px;padding:0 6px;width:100%}body.ro select.bu{pointer-events:none}.ent{font-size:12px;color:#3f3f46;line-height:1.35}.warnc{color:#b45309}
+.bi.bad{border-color:#dc2626!important;background:#fef2f2}.amt .lk{display:block;font-size:11px;color:var(--grey);font-weight:400}
 .bi.num{text-align:right;font-variant-numeric:tabular-nums}.cur{display:flex;align-items:center;gap:2px;color:var(--grey);font-size:12.5px}.cur .bi{flex:1}
 .meter{height:8px;background:var(--tint);border-radius:999px;overflow:hidden;margin:10px 0 4px}.meter div{height:100%;background:var(--ink);border-radius:999px;transition:width .25s}
 /* planning (kept) */
@@ -162,7 +165,7 @@ function pinGate(){return new Promise(res=>{const m=document.getElementById('mai
  document.getElementById('pf').onsubmit=ev=>{ev.preventDefault();go(document.getElementById('pin').value)};
  if(saved)go(saved)})}
 if(raw.startsWith('{')) D=JSON.parse(raw);
-else if(SHARE){ D=await pinGate(); document.body.classList.add('ro'); }
+else if(SHARE){ try{const r=await fetch('data.json',{cache:'no-cache'});if(r.ok)D=await r.json()}catch(e){} if(!D)D=await pinGate(); document.body.classList.add('ro'); }
 else { document.getElementById('main').textContent='Loading the breakdown…'; D=await (await fetch('data.json')).json(); }
 const WEB=!raw.startsWith('{');
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -483,21 +486,39 @@ function viewProgress(){
 /* ---------- budget ---------- */
 function inr(x){if(x==null||x===''||isNaN(+x))return '';const n=Math.round(+x);const s=String(Math.abs(n));let o=s;if(s.length>3){o=s.slice(0,-3).replace(/\B(?=(\d{2})+(?!\d))/g,',')+','+s.slice(-3)}return (n<0?'-':'')+'₹ '+o}
 const BKEY='jk_budget_versions';
+let BSAVED='';function alertBox(t){const b=document.createElement('div');b.className='card';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:20px;z-index:99;background:#fef2f2;border:1px solid #fca5a5;max-width:520px;box-shadow:0 8px 30px rgba(0,0,0,.15)';b.innerHTML='<b>⚠ </b>'+esc(t)+' <button class="small" style="margin-left:8px">OK</button>';b.querySelector('button').onclick=()=>b.remove();document.body.appendChild(b)}
+let BDRAFT=null, BDT=null, BLAST='';
 let BV=null, BED=null, BUNDO=[], BDIRTY=false, BSRC='';
-const bnum=v=>{if(v==null||v==='')return null;const n=parseFloat(String(v).replace(/[₹,\s]/g,''));return isNaN(n)?null:n};
+const RUPU={k:1e3,thousand:1e3,thousands:1e3,l:1e5,lk:1e5,lac:1e5,lacs:1e5,lakh:1e5,lakhs:1e5,lkh:1e5,cr:1e7,crs:1e7,crore:1e7,crores:1e7};
+function rup(v){if(v==null)return null;if(typeof v==='number')return isFinite(v)?v:null;let t=String(v).toLowerCase().replace(/₹|rs\.?|inr|\/-|,|\s/g,'');if(!t)return null;
+ let tot=0,ok=false;const re=/(-?\d*\.?\d+)([a-z]*)/g;let m,used=0;while((m=re.exec(t))){if(m[2]&&!(m[2] in RUPU))return null;tot+=parseFloat(m[1])*(m[2]?RUPU[m[2]]:1);used+=m[0].length;ok=true}
+ return ok&&used===t.length?tot:null}
+const bnum=v=>{if(v==null||v==='')return null;return rup(v)};
+function grp(x){if(x==null||x===''||isNaN(+x))return '';const r=Math.round(+x*100)/100;const [i,d]=String(Math.abs(r)).split('.');let o=i;if(i.length>3)o=i.slice(0,-3).replace(/\B(?=(\d{2})+(?!\d))/g,',')+','+i.slice(-3);return (r<0?'-':'')+o+(d?'.'+d:'')}
+const UNITS=['Qty','Days','Weeks','Months'],U1={Qty:'unit',Days:'day',Weeks:'week',Months:'month'},UN={Qty:'qty',Days:'days',Weeks:'weeks',Months:'months'};
+const unitOf=l=>UNITS.includes(l.unit)?l.unit:'Qty';
+function entered(l){const q=bnum(l.qty),r=bnum(l.rate),u=bnum(l.lump),un=unitOf(l),out=[];
+ if(q!=null&&r!=null)out.push(`${grp(q)} ${q===1?U1[un]:UN[un]} × ₹${grp(r)}`);else if(r!=null)out.push(`₹${grp(r)} per ${U1[un]} <span class="warnc">· add ${UN[un]}</span>`);else if(q!=null)out.push(`${grp(q)} ${UN[un]} <span class="warnc">· add a rate</span>`);
+ if(u!=null)out.push(`${out.length?'+ ':''}₹${grp(u)} lump sum`);return out.join('<br>')}
+function lakh(x){x=+x||0;if(Math.abs(x)>=1e7)return (x/1e7).toLocaleString('en-IN',{maximumFractionDigits:2})+' Cr';if(Math.abs(x)>=1e5)return (x/1e5).toLocaleString('en-IN',{maximumFractionDigits:2})+' L';return ''}
 const bamt=l=>{const q=bnum(l.qty),r=bnum(l.rate),u=bnum(l.lump);return (q!=null&&r!=null?q*r:0)+(u||0)};
 function btot(d){const secs=d.sections.map(s=>s.lines.reduce((a,l)=>a+bamt(l),0));const sub=secs.reduce((a,b)=>a+b,0);const pct=bnum(d.cont_pct)||0;return {secs,sub,cont:sub*pct/100,grand:sub+sub*pct/100,filled:d.sections.map(s=>s.lines.filter(l=>bamt(l)).length)}}
-function fromBook(B){return {sections:B.sections.map(s=>({tab:s.tab,label:s.label,lines:s.lines.map(l=>({no:l.no,item:l.item,qty:l.qty??'',rate:l.rate??'',lump:l.lump??'',note:l.note||''}))})),cont_pct:B.cont_pct??''}}
+function fromBook(B){return {sections:B.sections.map(s=>({tab:s.tab,label:s.label,lines:s.lines.map(l=>({no:l.no,item:l.item,unit:l.unit||'',qty:l.qty??'',rate:l.rate??'',lump:l.lump??'',note:l.note||''}))})),cont_pct:B.cont_pct??''}}
 async function loadVersions(){if(BV)return BV;if(RO){BV=[];return BV}
- if(DB){try{const snap=await DB.collection('budget').get();BV=snap.docs.map(d=>({id:d.id,...d.data()}))}catch(e){BV=[]}}
+ if(DB){try{const snap=await DB.collection('budget').get();const all=snap.docs.map(d=>({id:d.id,...d.data()}));BDRAFT=all.find(d=>d.id==='draft')||null;BV=all.filter(d=>d.id!=='draft'&&d.data)}catch(e){BV=[];toast('Could not read online budget saves: '+e.message)}}
  else{try{BV=JSON.parse(localStorage.getItem(BKEY)||'[]')}catch(e){BV=[]}}
  BV.sort((a,b)=>b.ts-a.ts);return BV}
 async function saveVersion(label){if(RO){toast('This is a view-only copy.');return false}const t=btot(BED);const v={by:UID||'',ts:Date.now(),when:new Date().toLocaleString(),label:label||'',data:JSON.parse(JSON.stringify(BED)),grand:t.grand,where:DB?'online page':'Mac page'};
- if(DB){const id='v'+v.ts;try{await DB.collection('budget').doc(id).set(v);v.id=id}catch(e){toast('Could not save: '+e.message);return false}}
- else{const all=await loadVersions();try{localStorage.setItem(BKEY,JSON.stringify([v,...all]))}catch(e){toast('Could not save on this Mac: '+e.message);return false}}
+ let online=false;if(DB){const id='v'+v.ts;try{await DB.collection('budget').doc(id).set(v);const back=await DB.collection('budget').doc(id).get();online=!!(back&&(back.exists===undefined?back.data?.():back.exists));v.id=id}catch(e){alertBox('Online save failed: '+e.message+'. A copy is kept in this browser; please tell Claude.')}}
+ let local=false;try{const prev=JSON.parse(localStorage.getItem(BKEY)||'[]');localStorage.setItem(BKEY,JSON.stringify([v,...prev].slice(0,100)));local=true}catch(e){}
+ if(!online&&!local){alertBox('This save could not be stored anywhere. Please do not close the page and tell Claude.');return false}
+ v.where=online?'online':'this browser only';BSRC=`your save of ${v.when}`;BSAVED=online?'online':'local';
  BV.unshift(v);
  await addChange({scope:'Budget',area:'Budget',text:`Budget saved ${v.when}: grand total ${inr(v.grand)}. Write it into the budget workbook.`,kind:'budget',key:'budget',data:{saved:v.when,ts:v.ts,budget:v.data}});
- BDIRTY=false;return true}
+ BDIRTY=false;bdraft();return true}
+const BDKEY='jk_budget_draft';function bdraft(){if(RO||!BED)return;const rec=BDIRTY?{ts:Date.now(),src:BSRC,data:JSON.parse(JSON.stringify(BED)),by:UID||''}:{ts:Date.now(),cleared:true};
+ try{if(BDIRTY)localStorage.setItem(BDKEY,JSON.stringify(rec));else localStorage.removeItem(BDKEY)}catch(e){}
+ if(DB){clearTimeout(BDT);BDT=setTimeout(async()=>{const k=JSON.stringify(rec.data||'clear');if(k===BLAST)return;try{await DB.collection('budget').doc('draft').set(rec);BLAST=k;BDRAFT=rec}catch(e){}},1200)}}
 function bpush(){BUNDO.push(JSON.stringify(BED));if(BUNDO.length>200)BUNDO.shift()}
 window.addEventListener('beforeunload',e=>{if(BDIRTY){e.preventDefault();e.returnValue=''}});
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!e.shiftKey&&location.hash.startsWith('#budget')&&BUNDO.length){e.preventDefault();bundo()}});
@@ -509,6 +530,9 @@ async function viewBudget(){
  if(!B){$('#main').innerHTML='<div class="card"><b>Budget</b> <span class="muted">No budget workbook yet. Ask Claude to rebuild the engine and it will make one in the Budget folder.</span></div>';return}
  $('#main').innerHTML='<div class="card">Loading the budget…</div>';
  const vs=await loadVersions();
+ if(!BED&&!RO){let dr=null;try{dr=JSON.parse(localStorage.getItem(BDKEY)||'null')}catch(e){}
+  if(BDRAFT&&(!dr||BDRAFT.ts>dr.ts))dr=BDRAFT;const lastSave=vs.length?vs[0].ts:0;
+  if(dr&&dr.data&&!dr.cleared&&dr.ts>lastSave){BED=dr.data;BDIRTY=true;BSRC=(dr.src||'the budget')+', with the unsaved numbers you typed on '+new Date(dr.ts).toLocaleString()}}
  if(!BED){const bookTs=(B.mtime||0)*1000;if(vs.length&&vs[0].ts>bookTs){BED=JSON.parse(JSON.stringify(vs[0].data));BSRC=`your save of ${vs[0].when}`}else{BED=fromBook(B);BSRC=`the budget workbook as of the last rebuild (${D.generated})`}}
  drawBudget()}
 let BTAB=0;
@@ -517,11 +541,12 @@ function drawBudget(){const t=btot(BED);const L=x=>(x/100000).toLocaleString('en
  const nLines=BED.sections.reduce((a,s)=>a+s.lines.length,0),nFilled=t.filled.reduce((a,b)=>a+b,0);
  const colors=['#18181b','#8C1D2C','#a1a1aa'];
  const parts=[...t.secs.map((v,i)=>({l:BED.sections[i].label,v,c:colors[i]})),...(t.cont?[{l:'Contingency',v:t.cont,c:colors[2]}]:[])];
- const inp=(si,li,f,cls,ph)=>`<input class="bi ${cls||''}" data-s="${si}" data-l="${li}" data-f="${f}" value="${esc(BED.sections[si].lines[li][f])}" placeholder="${ph||''}" inputmode="${f==='note'||f==='item'?'text':'decimal'}">`;
+ const shownV=(f,v)=>{if(f==='rate'||f==='lump'||f==='qty'){const x=bnum(v);return x==null?(v??''):grp(x)}return v??''};
+ const inp=(si,li,f,cls,ph)=>`<input class="bi ${cls||''}" data-s="${si}" data-l="${li}" data-f="${f}" value="${esc(shownV(f,BED.sections[si].lines[li][f]))}" placeholder="${ph||''}" inputmode="${f==='note'||f==='item'?'text':'decimal'}">`;
  const tabs=[...BED.sections.map((s,i)=>[i,s.label,t.secs[i]]),['sum','Summary',t.grand]];
  const sec=BED.sections[BTAB];
  $('#main').innerHTML=`<div class="phead"><div><div class="kicker">PLANNING · BUDGET</div><h2>Movie budget</h2><p class="muted">Showing ${esc(BSRC)}. Type in any field: every total updates as you type.</p></div>
- <div class="bar" style="margin:0"><span class="badge ${BDIRTY?'warn':'ok'}" id="bbadge">${BDIRTY?'Unsaved changes':'All saved'}</span><button id="bundo" ${BUNDO.length?'':'disabled'} title="Undo (⌘Z)">↶ Undo</button><button id="bdisc" ${BDIRTY?'':'disabled'}>Discard</button><button id="bhist">History · ${BV.length}</button><button class="primary" id="bsave">Save</button></div></div>
+ <div class="bar" style="margin:0"><span class="badge ${BDIRTY?'warn':'ok'}" id="bbadge">${BDIRTY?'Unsaved changes':'All saved'}</span><button id="bundo" ${BUNDO.length?'':'disabled'} title="Undo (⌘Z)">↶ Undo</button><button id="bdisc" ${BDIRTY?'':'disabled'}>Discard</button><button id="bhist">History · ${BV.length}</button><button class="primary" id="bsave">Save</button>${RO?'':`<span class="badge ${DB?'ok':'warn'}" title="${DB?'Saves are stored online and survive a refresh':'Online saving is not connected: saves stay in this browser only'}">${DB?'☁ Online saving on':'⚠ This browser only'}</span>`}</div></div>
  <div id="bhl"></div>
  <div class="bhero"><div class="card hero"><div class="kicker">GRAND TOTAL</div><div class="hnum" id="hg">${inr(t.grand)}</div><div class="muted" id="hgl">${L(t.grand)} lakhs · ${C(t.grand)} crores</div>
    <div class="sbar" id="sbar">${t.grand?parts.map(p=>`<span style="width:${p.v/t.grand*100}%;background:${p.c}" title="${esc(p.l)}: ${inr(p.v)}"></span>`).join(''):'<span style="width:100%;background:#e4e4e7"></span>'}</div>
@@ -531,26 +556,27 @@ function drawBudget(){const t=btot(BED);const L=x=>(x/100000).toLocaleString('en
   <div class="card"><div class="kicker">LARGEST LINES</div>${allLines.length?allLines.slice(0,5).map(l=>`<div class="top"><span>${esc(l.item.length>34?l.item.slice(0,34)+'…':l.item)}</span><b>${inr(l.a)}</b></div>`).join(''):'<p class="muted">Amounts you enter show up here.</p>'}</div></div>
  <div class="seg">${tabs.map(([i,l,v])=>`<button class="${String(i)===String(BTAB)?'on':''}" data-bt="${i}">${esc(l)} <span>${inr(v)||'₹ 0'}</span></button>`).join('')}</div>
  ${BTAB==='sum'?`<div class="card">${tbl(['','Amount','Lakhs','Crores'],[...BED.sections.map((s,i)=>[esc(s.label),`<b>${inr(t.secs[i])}</b>`,L(t.secs[i]),C(t.secs[i])]),['<b>Subtotal</b>',`<b>${inr(t.sub)}</b>`,L(t.sub),C(t.sub)],[`Contingency ${bnum(BED.cont_pct)||0}%`,inr(t.cont),L(t.cont),C(t.cont)],['<b>GRAND TOTAL</b>',`<b class="big2">${inr(t.grand)}</b>`,L(t.grand),C(t.grand)]])}</div>`:
- `<div class="btable"><table><thead><tr><th style="width:44px">#</th><th>Item</th><th class="r" style="width:96px">Qty / days</th><th class="r" style="width:140px">Rate</th><th class="r" style="width:150px">Lump sum</th><th class="r" style="width:150px">Amount</th><th style="width:220px">Notes</th></tr></thead><tbody>
-  ${sec.lines.map((l,li)=>`<tr class="${bamt(l)?'has':''}"><td class="muted">${esc(l.no)}</td><td>${l.added?inp(BTAB,li,'item','','New item'):`<span class="it">${esc(l.item)}</span>`}</td><td class="r">${inp(BTAB,li,'qty','num','—')}</td><td class="r"><div class="cur">₹${inp(BTAB,li,'rate','num','0')}</div></td><td class="r"><div class="cur">₹${inp(BTAB,li,'lump','num','0')}</div></td><td class="r amt" id="ba${BTAB}_${li}">${bamt(l)?inr(bamt(l)):'<span class="muted">—</span>'}</td><td>${inp(BTAB,li,'note','','Add a note')}</td></tr>`).join('')}
-  </tbody><tfoot><tr><td></td><td><button class="small ghost badd" data-s="${BTAB}">+ Add a line</button></td><td></td><td></td><td class="r"><b>Total</b></td><td class="r amt" id="bt${BTAB}"><b>${inr(t.secs[BTAB])||'₹ 0'}</b></td><td></td></tr></tfoot></table></div>`}
- <p class="muted" style="margin-top:14px">Amount = quantity × rate + lump sum. <b>Save</b> keeps a version in History (nothing is ever deleted) and notes it for Claude, who writes it into Budget › Jagadanandakaraka Budget.xlsx on the next rebuild, keeping the previous workbook in Budget › History. You can also type straight into that workbook in Numbers.</p>`;
+ `<div class="btable"><table><thead><tr><th style="width:44px">#</th><th>Item</th><th style="width:96px">Per</th><th class="r" style="width:84px">How many</th><th class="r" style="width:140px">Rate (₹)</th><th class="r" style="width:140px">Lump sum (₹)</th><th style="width:190px">What you entered</th><th class="r" style="width:150px">Amount</th><th style="width:220px">Notes</th></tr></thead><tbody>
+  ${sec.lines.map((l,li)=>`<tr class="${bamt(l)?'has':''}"><td class="muted">${esc(l.no)}</td><td>${l.added?inp(BTAB,li,'item','','New item'):`<span class="it">${esc(l.item)}</span>`}</td><td><select class="bu" data-s="${BTAB}" data-l="${li}">${UNITS.map(u=>`<option ${unitOf(l)===u?'selected':''}>${u}</option>`).join('')}</select></td><td class="r">${inp(BTAB,li,'qty','num',UN[unitOf(l)])}</td><td class="r"><div class="cur">₹${inp(BTAB,li,'rate','num','per '+U1[unitOf(l)])}</div></td><td class="r"><div class="cur">₹${inp(BTAB,li,'lump','num','0')}</div></td><td class="ent" id="be${BTAB}_${li}">${entered(l)||'<span class="muted">—</span>'}</td><td class="r amt" id="ba${BTAB}_${li}">${bamt(l)?inr(bamt(l))+(lakh(bamt(l))?`<small class="lk">${lakh(bamt(l))}</small>`:''):'<span class="muted">—</span>'}</td><td>${inp(BTAB,li,'note','','Add a note')}</td></tr>`).join('')}
+  </tbody><tfoot><tr><td></td><td><button class="small ghost badd" data-s="${BTAB}">+ Add a line</button></td><td></td><td></td><td></td><td></td><td class="r"><b>Total</b></td><td class="r amt" id="bt${BTAB}"><b>${inr(t.secs[BTAB])||'₹ 0'}</b></td><td></td></tr></tfoot></table></div>`}
+ <p class="muted" style="margin-top:14px">Type rupees any way you like: 250000, 2,50,000, ₹2.5L, 2.5 lakh, 1.2Cr or 50k. Amounts show in lakhs and crores (₹12,34,567). Pick Qty, Days, Weeks or Months for each line, type how many and the rate per unit: Amount = how many × rate + lump sum. <b>Save</b> keeps a version in History (nothing is ever deleted) and notes it for Claude, who writes it into Budget › Jagadanandakaraka Budget.xlsx on the next rebuild, keeping the previous workbook in Budget › History. You can also type straight into that workbook in Numbers.</p>`;
  document.querySelectorAll('.bi').forEach(el=>{el.addEventListener('input',()=>{const f=el.dataset.f;if(!el.dataset.pushed){bpush();el.dataset.pushed='1'}
-   if(f==='cont_pct')BED.cont_pct=el.value;else BED.sections[+el.dataset.s].lines[+el.dataset.l][f]=el.value;BDIRTY=true;liveUpdate(el)});
-  el.addEventListener('change',()=>{delete el.dataset.pushed})});
+   if(f==='cont_pct')BED.cont_pct=el.value;else BED.sections[+el.dataset.s].lines[+el.dataset.l][f]=el.value;BDIRTY=true;liveUpdate(el);bdraft()});
+  el.addEventListener('change',()=>{delete el.dataset.pushed;const f=el.dataset.f;if(['rate','lump','qty'].includes(f)){const x=bnum(el.value);if(x!=null){BED.sections[+el.dataset.s].lines[+el.dataset.l][f]=String(Math.round(x*100)/100);el.value=grp(x);el.classList.remove('bad')}}})});
+ document.querySelectorAll('select.bu').forEach(el=>el.onchange=()=>{bpush();BED.sections[+el.dataset.s].lines[+el.dataset.l].unit=el.value;BDIRTY=true;drawBudget()});
  document.querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>{BTAB=b.dataset.bt==='sum'?'sum':+b.dataset.bt;drawBudget()});
- $('#bsave').onclick=async()=>{if(await saveVersion()){toast('Saved. Claude puts it into the workbook on the next rebuild.');drawBudget()}};
- $('#bundo').onclick=bundo;$('#bdisc').onclick=()=>{BED=null;BUNDO=[];BDIRTY=false;viewBudget()};
+ $('#bsave').onclick=async()=>{if(await saveVersion()){if(BSAVED==='online')toast('Saved online ✓ It stays after a refresh. Claude puts it into the workbook on the next rebuild.');else alertBox('Saved in this browser only, because online saving is not connected on this page. Open the engine from claude.ai while signed in to save online.');drawBudget()}};
+ $('#bundo').onclick=bundo;$('#bdisc').onclick=()=>{BED=null;BUNDO=[];BDIRTY=false;bdraft();viewBudget()};
  $('#bhist').onclick=()=>{const h=$('#bhl');if(h.innerHTML){h.innerHTML='';return}
   h.innerHTML=`<div class="card"><h4>Saved versions</h4><p class="muted">Open a version to load it here, then Save to make it current. Earlier workbooks are in Budget › History.${DB?'':' These saves are on this Mac; the online page keeps one history for both Macs.'}</p>${BV.length?tbl(['Saved','By','Grand total',''],BV.map((v,i)=>[esc(v.when),v.by?who(v.by):esc(v.where||''),`<b>${inr(v.grand)}</b>`,`<button class="small bopen" data-i="${i}">Open</button>`])):'<p class="muted">No saves yet.</p>'}</div>`;
   fillNames();h.querySelectorAll('.bopen').forEach(b=>b.onclick=()=>{const v=BV[+b.dataset.i];bpush();BED=JSON.parse(JSON.stringify(v.data));BSRC=`your save of ${v.when} (opened from History)`;BDIRTY=true;drawBudget()})};
- document.querySelectorAll('.badd').forEach(b=>b.onclick=()=>{bpush();const s=BED.sections[+b.dataset.s];s.lines.push({no:String(s.lines.filter(l=>/^\d+$/.test(l.no)).length+1),item:'',qty:'',rate:'',lump:'',note:'',added:true});BDIRTY=true;drawBudget()});
- ebar();if(RO)document.querySelectorAll('.bi').forEach(i=>i.readOnly=true);
+ document.querySelectorAll('.badd').forEach(b=>b.onclick=()=>{bpush();const s=BED.sections[+b.dataset.s];s.lines.push({no:String(s.lines.filter(l=>/^\d+$/.test(l.no)).length+1),item:'',unit:'',qty:'',rate:'',lump:'',note:'',added:true});BDIRTY=true;drawBudget()});
+ ebar();if(RO){document.querySelectorAll('.bi').forEach(i=>i.readOnly=true);document.querySelectorAll('select.bu').forEach(i=>i.disabled=true)}
 }
 function drawStats(){}
-function drawBar(){const u=$('#bundo'),d=$('#bdisc'),bg=$('#bbadge');if(u)u.disabled=!BUNDO.length;if(d)d.disabled=!BDIRTY;if(bg){bg.className='badge '+(BDIRTY?'warn':'ok');bg.textContent=BDIRTY?'Unsaved changes':'All saved'}}
+function drawBar(){bdraft();const u=$('#bundo'),d=$('#bdisc'),bg=$('#bbadge');if(u)u.disabled=!BUNDO.length;if(d)d.disabled=!BDIRTY;if(bg){bg.className='badge '+(BDIRTY?'warn':'ok');bg.textContent=BDIRTY?'Unsaved changes':'All saved'}}
 function liveUpdate(el){const t=btot(BED);const L=x=>(x/100000).toLocaleString('en-IN',{maximumFractionDigits:2}),C=x=>(x/10000000).toLocaleString('en-IN',{maximumFractionDigits:3});
- if(el.dataset.s!=null){const si=+el.dataset.s,li=+el.dataset.l;const a=bamt(BED.sections[si].lines[li]);const c=$('#ba'+si+'_'+li);if(c)c.innerHTML=a?inr(a):'<span class="muted">—</span>';const tt=$('#bt'+si);if(tt)tt.innerHTML='<b>'+(inr(t.secs[si])||'₹ 0')+'</b>';el.closest('tr')&&el.closest('tr').classList.toggle('has',!!a)}
+ if(el.dataset.s!=null){const si=+el.dataset.s,li=+el.dataset.l;const a=bamt(BED.sections[si].lines[li]);const c=$('#ba'+si+'_'+li);const be=$('#be'+si+'_'+li);if(be)be.innerHTML=entered(BED.sections[si].lines[li])||'<span class="muted">—</span>';if(c)c.innerHTML=a?inr(a)+(lakh(a)?`<small class="lk">${lakh(a)}</small>`:''):'<span class="muted">—</span>';el.classList.toggle('bad',['rate','lump','qty'].includes(el.dataset.f)&&el.value.trim()!==''&&bnum(el.value)==null);const tt=$('#bt'+si);if(tt)tt.innerHTML='<b>'+(inr(t.secs[si])||'₹ 0')+'</b>';el.closest('tr')&&el.closest('tr').classList.toggle('has',!!a)}
  $('#hg').textContent=inr(t.grand)||'₹ 0';$('#hgl').textContent=`${L(t.grand)} lakhs · ${C(t.grand)} crores`;$('#hc').textContent=inr(t.cont)||'₹ 0';
  const parts=[...t.secs,...(t.cont?[t.cont]:[])];const cols=['#18181b','#8C1D2C','#a1a1aa'];$('#sbar').innerHTML=t.grand?parts.map((v,i)=>`<span style="width:${v/t.grand*100}%;background:${cols[i]}"></span>`).join(''):'<span style="width:100%;background:#e4e4e7"></span>';
  const labs=[...BED.sections.map(s=>s.label),...(t.cont?['Contingency']:[])];$('#leg').innerHTML=parts.map((v,i)=>`<span><i style="background:${cols[i]}"></i>${esc(labs[i])} <b>${inr(v)||'₹ 0'}</b></span>`).join('');
@@ -615,6 +641,6 @@ async function viewHistory(){$('#main').innerHTML='<div class="card">Loading his
 function route(){nav();setTimeout(ebar,0);const [v,a]=location.hash.slice(1).split('/');({home:viewHome,board:viewBoard,calendar:viewCalendar,travel:viewTravel,callsheet:viewCallsheet,progress:viewProgress,budget:viewBudget,history:viewHistory,scenes:viewScenes,days:viewDays,cast:viewCast,log:viewLog,checks:viewChecks,changes:viewChanges,files:viewFiles}[v]||viewHome)(a)}
 window.onhashchange=()=>{state.edit=false;$('#hdr').classList.remove('open');route()};route();
 $('#mbtn').onclick=()=>$('#hdr').classList.toggle('open');
-if(WEB&&window.claude){claude.use('user').then(async u=>{if(u){USR=u;try{UID=await u.id()}catch(e){}fillNames()}});claude.use('db').then(db=>{if(db){DB=db;BV=null;BED=null;ESAVES=null;loadRemote().then(()=>{nav();const h0=(location.hash.slice(1).split('/')[0]);if(h0==='changes')viewChanges();if(h0==='budget')viewBudget()})}})}
+if(WEB&&window.claude){claude.use('user').then(async u=>{if(u){USR=u;try{UID=await u.id()}catch(e){}fillNames()}});claude.use('db').then(db=>{if(db){DB=db;BV=null;if(!BDIRTY)BED=null;ESAVES=null;loadRemote().then(()=>{nav();const h0=(location.hash.slice(1).split('/')[0]);if(h0==='changes')viewChanges();if(h0==='budget')viewBudget()})}})}
 })();
 </script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script></body></html>

@@ -1,3 +1,3 @@
 # Jagadanandakaraka Engine
 
-View-only copy of the Jagadanandakaraka breakdown. Open the site link and enter the PIN. The data in this repository is encrypted and cannot be read without the PIN.
+View-only copy of the Jagadanandakaraka breakdown and budget. Open the site link; no PIN is needed.
