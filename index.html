@@ -533,7 +533,7 @@ async function viewBudget(){
  if(!BED&&!RO){let dr=null;try{dr=JSON.parse(localStorage.getItem(BDKEY)||'null')}catch(e){}
   if(BDRAFT&&(!dr||BDRAFT.ts>dr.ts))dr=BDRAFT;const lastSave=vs.length?vs[0].ts:0;
   if(dr&&dr.data&&!dr.cleared&&dr.ts>lastSave){BED=dr.data;BDIRTY=true;BSRC=(dr.src||'the budget')+', with the unsaved numbers you typed on '+new Date(dr.ts).toLocaleString()}}
- if(!BED){const bookTs=(B.mtime||0)*1000;if(vs.length&&vs[0].ts>bookTs){BED=JSON.parse(JSON.stringify(vs[0].data));BSRC=`your save of ${vs[0].when}`}else{BED=fromBook(B);BSRC=`the budget workbook as of the last rebuild (${D.generated})`}}
+ if(!BED){const bookTs=(B.mtime||0)*1000;if(vs.length&&vs[0].ts>bookTs){BED=JSON.parse(JSON.stringify(vs[0].data));BSRC=`your save of ${vs[0].when}`}else{BED=fromBook(B);BSRC=B.saved_when?`the budget as saved on ${B.saved_when}`:`the budget workbook as of the last rebuild (${D.generated})`}}
  drawBudget()}
 let BTAB=0;
 function drawBudget(){const t=btot(BED);const L=x=>(x/100000).toLocaleString('en-IN',{maximumFractionDigits:2});const C=x=>(x/10000000).toLocaleString('en-IN',{maximumFractionDigits:3});
